@@ -1,0 +1,51 @@
+{
+  "name": "@seruken/deskseam",
+  "version": "0.2.0",
+  "description": "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, CUA-SecBench, .cuatrace v2, and GUI-G2 GRPO reward suite for open-weight Computer Use AI.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./geometry": "./src/geometry.js",
+    "./topology": "./src/topology.js",
+    "./coords": "./src/coords.js",
+    "./unicode": "./src/unicode.js",
+    "./ifc": "./src/ifc.js",
+    "./broker": "./src/broker.js",
+    "./firewall": "./src/firewall.js",
+    "./context": "./src/context.js",
+    "./grammar": "./src/grammar.js",
+    "./schemas": "./src/schemas.js",
+    "./dialects": "./src/dialects.js",
+    "./ledger": "./src/ledger.js",
+    "./grpo": "./src/grpo.js",
+    "./models": "./src/models.js",
+    "./secbench": "./src/secbench.js",
+    "./sandbox": "./src/sandbox.js",
+    "./presets": "./src/presets.js"
+  },
+  "types": "./types/index.d.ts",
+  "bin": {
+    "deskseam": "./bin/deskseam.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "computer-use",
+    "open-weight",
+    "gui-agent",
+    "visual-prompt-injection",
+    "information-flow-control",
+    "grpo",
+    "vllm",
+    "sglang",
+    "sarif"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seruken2/deskseam.git"
+  },
+  "homepage": "https://seruken.io/computer-use"
+}

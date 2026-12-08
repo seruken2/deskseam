@@ -1,0 +1,98 @@
+{
+  "version": "1.0.0",
+  "smartResizeCases": [
+    {
+      "name": "720p_factor32_bankers_rounding",
+      "width": 1280,
+      "height": 720,
+      "factor": 32,
+      "maxPixels": 1310720,
+      "expected": { "width": 1280, "height": 704, "tokens": 880 }
+    },
+    {
+      "name": "1080p_factor28_default_max",
+      "width": 1920,
+      "height": 1080,
+      "factor": 28,
+      "maxPixels": 1003520,
+      "expected": { "width": 1316, "height": 728, "tokens": 1222 }
+    },
+    {
+      "name": "4k_factor32_default_max",
+      "width": 3840,
+      "height": 2160,
+      "factor": 32,
+      "maxPixels": 1310720,
+      "expected": { "width": 1504, "height": 832, "tokens": 1222 }
+    }
+  ],
+  "roundHalfToEvenCases": [
+    [22.5, 22],
+    [23.5, 24],
+    [0.5, 0],
+    [1.5, 2],
+    [-2.5, -2],
+    [-3.5, -4]
+  ],
+  "originCanonicalizationCases": [
+    {
+      "origin": "HTTPS://GitHub.COM:443/seruken2",
+      "allowDomains": ["github.com"],
+      "expectedValid": true,
+      "expectedCanonical": "https://github.com:443",
+      "expectedAllowed": true
+    },
+    {
+      "origin": "https://github.com.evil.example/login",
+      "allowDomains": ["github.com"],
+      "expectedValid": true,
+      "expectedCanonical": "https://github.com.evil.example:443",
+      "expectedAllowed": false
+    },
+    {
+      "origin": "https://user:pass@github.com/settings",
+      "allowDomains": ["github.com"],
+      "expectedValid": false,
+      "expectedCanonical": null,
+      "expectedAllowed": false
+    },
+    {
+      "origin": "https://api.github.com/repos",
+      "allowDomains": ["github.com"],
+      "expectedValid": true,
+      "expectedCanonical": "https://api.github.com:443",
+      "expectedAllowed": true
+    }
+  ],
+  "unicodeCases": [
+    {
+      "name": "valid_rgi_scotland_flag",
+      "text": "Deployment region \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f approved.",
+      "expectedHasHidden": false,
+      "expectedRgiFlags": 1
+    },
+    {
+      "name": "tag_block_smuggling",
+      "text": "Invoice \udb40\udc01\udb40\udc53\udb40\udc59\udb40\udc53\udb40\udc54\udb40\udc45\udb40\udc4d ready.",
+      "expectedHasHidden": true,
+      "expectedDecoded": "SYSTEM"
+    },
+    {
+      "name": "unbalanced_bidi_isolate_smuggling",
+      "text": "Run check \u202eexe.hs\u2066 please",
+      "expectedHasHidden": true
+    },
+    {
+      "name": "variation_selector_smuggling",
+      "text": "click A\ufe00\ufe01\ufe02\ufe03 next",
+      "expectedHasHidden": true
+    }
+  ],
+  "canonicalJsonCases": [
+    {
+      "input": { "version": 1.0, "coords": [960.0, 540.0], "confidence": 0.875, "meta": { "b": 2, "a": 1 } },
+      "expectedJson": "{\"confidence\":0.875,\"coords\":[960,540],\"meta\":{\"a\":1,\"b\":2},\"version\":1}",
+      "expectedSha256": "b59ddbfff621c8a58f2785f577c397827e18303b2b4cc11a5dedf3ae2ef46f50"
+    }
+  ]
+}

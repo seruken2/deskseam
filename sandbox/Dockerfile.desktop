@@ -1,0 +1,22 @@
+# Hardened Headless Desktop Worker for Open-Weight CUA Execution & CoW RL Rollouts
+# Enforces non-root execution (UID 10001) and Xvfb -auth xauth cookie (NO -ac X11 flag).
+FROM debian:bookworm-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    DISPLAY=:99 \
+    XAUTHORITY=/home/sandbox/.Xauthority \
+    SCREEN_WIDTH=1920 \
+    SCREEN_HEIGHT=1080
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    xvfb xauth xdotool xclip wl-clipboard \
+    chromium ca-certificates python3 python3-minimal util-linux \
+    && rm -rf /var/lib/apt/lists/*
+
+# Non-privileged sandbox user (no sudo, no Docker socket, no cloud credentials)
+RUN useradd -m -u 10001 -s /bin/bash sandbox
+USER sandbox
+WORKDIR /home/sandbox
+
+# Generate fresh per-session MIT-MAGIC-COOKIE-1 auth cookie instead of insecure `-ac`
+CMD ["sh", "-c", "touch ${XAUTHORITY} && xauth add ${DISPLAY} . $(mcookie) && Xvfb ${DISPLAY} -screen 0 ${SCREEN_WIDTH}x${SCREEN_HEIGHT}x24 -nolisten tcp -auth ${XAUTHORITY} +extension RANDR & sleep 1 && exec chromium --no-first-run --disable-gpu --window-size=${SCREEN_WIDTH},${SCREEN_HEIGHT} about:blank"]

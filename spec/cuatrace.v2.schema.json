@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seruken.io/schemas/deskseam/cuatrace.v2.schema.json",
+  "title": "DeskSeam .cuatrace Ledger v2",
+  "type": "object",
+  "required": ["spec", "genesisHash", "entries"],
+  "properties": {
+    "spec": {
+      "type": "string",
+      "enum": ["deskseam.cuatrace/v1", "deskseam.cuatrace/v2"]
+    },
+    "genesisHash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "merkleRoot": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sessionMeta": { "type": "object" },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "stepIndex",
+          "prevHash",
+          "dialect",
+          "decision",
+          "ir",
+          "chainHash"
+        ],
+        "properties": {
+          "stepIndex": { "type": "integer", "minimum": 0 },
+          "prevHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "dialect": { "type": "string" },
+          "patchHash": { "type": "string" },
+          "decision": { "type": "string", "enum": ["ALLOW", "CONFIRM", "BLOCK"] },
+          "riskScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "findingIds": { "type": "array", "items": { "type": "string" } },
+          "taint": { "type": "object" },
+          "ifcLabel": { "type": "object" },
+          "brokerInjected": { "type": "boolean" },
+          "ir": { "type": "object" },
+          "chainHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

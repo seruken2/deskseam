@@ -1,0 +1,15 @@
+# Step-DPO Error-Recovery Post-Training Config (6 Fault Primitives from deskseam.fault_synth)
+stage: dpo
+finetuning_type: full
+model_name_or_path: xlangai/OpenCUA-7B
+dataset: deskseam_step_dpo_6primitives
+template: qwen2_vl
+freeze_vision_tower: true
+pref_beta: 0.1
+pref_loss: sigmoid
+learning_rate: 5.0e-7
+cutoff_len: 8192
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 16
+num_train_epochs: 2
+bf16: true

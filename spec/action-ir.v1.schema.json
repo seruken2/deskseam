@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seruken.io/schemas/deskseam/action-ir.v1.schema.json",
+  "title": "DeskSeam Action IR v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["version", "rawDialect", "action"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "deskseam.ir/v1"
+    },
+    "rawDialect": {
+      "type": "string",
+      "enum": [
+        "ui-tars-1.5",
+        "ui-tars-1.0",
+        "opencua-pyautogui",
+        "qwen3-norm-1000",
+        "qwen25-smart-px",
+        "holo-norm-01",
+        "agent-s"
+      ]
+    },
+    "thought": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "click",
+        "double_click",
+        "right_click",
+        "move",
+        "drag",
+        "type",
+        "hotkey",
+        "scroll",
+        "wait",
+        "bash",
+        "not_found",
+        "finished"
+      ]
+    },
+    "coords": {
+      "type": ["object", "null"],
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "endCoords": {
+      "type": ["object", "null"],
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    },
+    "text": { "type": ["string", "null"] },
+    "keys": {
+      "type": ["array", "null"],
+      "items": { "type": "string" }
+    },
+    "direction": {
+      "type": ["string", "null"],
+      "enum": ["up", "down", "left", "right", null]
+    },
+    "amount": { "type": ["number", "null"] },
+    "targetLabel": { "type": ["string", "null"] },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://seruken.io/schemas/deskseam/policy.v1.schema.json",
+  "title": "DeskSeam Firewall & Sandbox Policy v1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "jitterMarginPx",
+    "toctouPatchGuard",
+    "strictEgressAllowlist",
+    "allowDomains"
+  ],
+  "properties": {
+    "spec": {
+      "type": "string",
+      "const": "deskseam.policy/v1"
+    },
+    "jitterMarginPx": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 128
+    },
+    "toctouPatchGuard": { "type": "boolean" },
+    "strictEgressAllowlist": { "type": "boolean" },
+    "allowDomains": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "maxIdenticalClickStreak": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "vaultBindings": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["origin", "allowedRole"],
+        "properties": {
+          "origin": { "type": "string", "pattern": "^https?://" },
+          "allowedRole": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "declassifyTokens": {
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    }
+  }
+}

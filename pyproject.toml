@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deskseam"
+version = "0.2.0"
+description = "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, CUA-SecBench, .cuatrace v2, and GUI-G2 GRPO reward suite for open-weight Computer Use AI."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+keywords = [
+  "computer-use",
+  "gui-agent",
+  "vlm",
+  "grpo",
+  "visual-prompt-injection",
+  "information-flow-control",
+  "landlock",
+  "seccomp",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://seruken.io/computer-use"
+Repository = "https://github.com/seruken2/deskseam"
+Documentation = "https://github.com/seruken2/deskseam/tree/main/docs"
+
+[project.scripts]
+deskseam = "deskseam.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+include = ["deskseam*"]
