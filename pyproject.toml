@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deskseam"
-version = "0.4.0"
-description = "Deterministic host control plane, P0 Playwright & Linux X11 runtime drivers, 18-tool MCP server, Action IR v1.0, 2D IFC firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, and GUI-G2 GRPO reward suite."
+version = "0.5.0"
+description = "Deterministic host control plane, Playwright/X11/Wayland/macOS-AX/Windows-UIA drivers, live Chromium harness, 18-tool MCP server, Action IR v1.0, 2D IFC firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, and GUI-G2 GRPO reward suite."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

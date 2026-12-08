@@ -14,7 +14,15 @@ from typing import Any, Dict, List, Optional
 from .adapters import analyze_perception_fusion
 from .consent import bind_consent
 from .cuatrace import build_checkpoint_envelope, sha256_hex, verify_ledger
-from .drivers import LinuxX11Driver, PlaywrightBrowserDriver, VirtualFramebufferDriver
+from .drivers import (
+    LinuxWaylandDriver,
+    LinuxX11Driver,
+    MacOSAccessibilityDriver,
+    PlaywrightBrowserDriver,
+    VirtualFramebufferDriver,
+    WindowsUIADriver,
+    list_driver_matrix,
+)
 from .firewall import DEFAULT_POLICY, evaluate_action, parse_dialect
 from .grammar import build_action_ir_gbnf
 from .runner import DeskSeamController
@@ -324,6 +332,12 @@ def create_runtime_session(driver_kind: str = "virtual") -> Dict[str, Any]:
         driver = PlaywrightBrowserDriver()
     elif driver_kind == "x11":
         driver = LinuxX11Driver()
+    elif driver_kind == "wayland":
+        driver = LinuxWaylandDriver()
+    elif driver_kind == "macos":
+        driver = MacOSAccessibilityDriver()
+    elif driver_kind == "windows":
+        driver = WindowsUIADriver()
     else:
         driver = _DefaultVirtualSessionDriver()
     controller = DeskSeamController(driver=driver, policy=DEFAULT_POLICY, session_id="deskseam-mcp-py")
@@ -404,6 +418,7 @@ def handle_tool_call(name: str, args: Optional[Dict[str, Any]] = None, runtime: 
             "supportsHybridExecution": c.supports_hybrid_execution,
             "monitors": c.monitors,
             "stopped": ctrl.stopped,
+            "availableDrivers": list_driver_matrix(),
         }
 
     if name == "desktop_list_apps":
@@ -480,8 +495,8 @@ def _send(obj: Dict[str, Any]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="DeskSeam v0.4.0 MCP JSON-RPC stdio server")
-    parser.add_argument("--driver", choices=["virtual", "playwright", "x11"], default="virtual")
+    parser = argparse.ArgumentParser(description="DeskSeam v0.5.0 MCP JSON-RPC stdio server")
+    parser.add_argument("--driver", choices=["virtual", "playwright", "x11", "wayland", "macos", "windows"], default="virtual")
     ns = parser.parse_args(argv)
     rt = create_runtime_session(ns.driver)
     try:
@@ -509,7 +524,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                         "result": {
                             "protocolVersion": "2024-11-05",
                             "capabilities": {"tools": {}},
-                            "serverInfo": {"name": "deskseam-mcp", "version": "0.4.0"},
+                            "serverInfo": {"name": "deskseam-mcp", "version": "0.5.0"},
                         },
                     })
                 elif method == "ping":

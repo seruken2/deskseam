@@ -55,18 +55,35 @@ from .cuatrace import (
 )
 from .policy_engine import SOVEREIGN_DEFAULT_POLICY_PACK, evaluate_policy_pack
 from .adapters import analyze_perception_fusion, create_langgraph_interrupt_gate, parse_provider_action
+from .drivers import (
+    LinuxWaylandDriver,
+    LinuxX11Driver,
+    MacOSAccessibilityDriver,
+    PlaywrightBrowserDriver,
+    VirtualFramebufferDriver,
+    WindowsUIADriver,
+    list_driver_matrix,
+    select_driver,
+)
+from .eval_harness import run_live_browser_suite
 from .runner import DeskSeamController, call_openai_vlm
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "CONF_LEVELS",
     "DEFAULT_POLICY",
     "DeskSeamController",
     "INTEG_LEVELS",
+    "LinuxWaylandDriver",
+    "LinuxX11Driver",
     "MIN_VAULT_SCRUB_LENGTH",
+    "MacOSAccessibilityDriver",
+    "PlaywrightBrowserDriver",
     "ROLE_NETWORK_SINK",
     "SOVEREIGN_DEFAULT_POLICY_PACK",
+    "VirtualFramebufferDriver",
+    "WindowsUIADriver",
     "__version__",
     "analyze_perception_fusion",
     "append_tombstone",
@@ -101,6 +118,7 @@ __all__ = [
     "is_network_sink_role",
     "is_point_in_topology",
     "join_ifc_labels",
+    "list_driver_matrix",
     "map_fine_to_full",
     "normalize_structured_action_ir",
     "normalize_topology",
@@ -108,7 +126,9 @@ __all__ = [
     "parse_provider_action",
     "quantization_error_bound",
     "round_half_to_even",
+    "run_live_browser_suite",
     "scale_scene_to_resolution",
+    "select_driver",
     "sha256_hex",
     "smart_resize",
     "solve_affine_calibration",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Tuple
 
 from ..geometry import smart_resize, solve_affine_calibration
+from .protocol import DriverCapability
 
 
 class VirtualFramebufferDriver:
@@ -26,6 +27,19 @@ class VirtualFramebufferDriver:
         self.offset_x = offset_x
         self.offset_y = offset_y
         self.clicks: List[Tuple[int, int]] = []
+
+    def capabilities(self) -> DriverCapability:
+        return DriverCapability(
+            backend="virtual-framebuffer",
+            supports_wayland_eis=False,
+            supports_clipboard_preserve=False,
+            monitors=[{"id": "virtual-0", "x": 0, "y": 0, "width": self.width, "height": self.height, "primary": True, "dpiScale": 1.0}],
+            driver_type="virtual",
+            supports_semantic_dom=False,
+            supports_ax_tree=False,
+            supports_screenshot=True,
+            supports_hybrid_execution=False,
+        )
 
     def simulate_capture_observed(self, logical_x: float, logical_y: float) -> Dict[str, float]:
         # Simulate driver distortion observed by model before DeskSeam affine compensation

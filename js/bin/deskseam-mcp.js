@@ -524,7 +524,7 @@ function handleRequest(req) {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "deskseam-mcp", version: "0.4.0" },
+          serverInfo: { name: "deskseam-mcp", version: "0.5.0" },
         },
       });
       return;

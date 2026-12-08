@@ -12,6 +12,8 @@ from typing import List, Optional
 
 from .cbor import encode_canonical_cbor
 from .cuatrace import build_checkpoint_envelope, diff_traces, verify_ledger
+from .drivers import list_driver_matrix
+from .eval_harness import run_live_browser_suite
 from .geometry import smart_resize
 from .grammar import build_action_ir_gbnf
 from .sandbox.landlock import probe_landlock_abi
@@ -45,12 +47,19 @@ def _openssl_verify_ed25519(pub_pem: pathlib.Path, msg: bytes, sig_b64: str) -> 
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="deskseam", description="DeskSeam v0.3.0 Open-Weight Computer Use Control Plane")
+    ap = argparse.ArgumentParser(prog="deskseam", description="DeskSeam v0.5.0 Open-Weight Computer Use Control Plane")
     sub = ap.add_subparsers(dest="cmd")
 
     p_sec = sub.add_parser("secbench", help="Run 24-case DeskSeam Gate Conformance Suite")
     p_sec.add_argument("--disable-gates", default="")
     p_sec.add_argument("--format", default="json")
+
+    sub.add_parser("drivers", help="Inspect cross-OS desktop and browser driver availability matrix")
+
+    p_eval = sub.add_parser("eval-live", help="Run 6-app real Chromium Playwright E2E benchmark harness")
+    p_eval.add_argument("--out", default="")
+    p_eval.add_argument("--vlm-base-url", default="")
+    p_eval.add_argument("--model", default="")
 
     p_coords = sub.add_parser("coords", help="Compute smart_resize with IEEE-754 half-to-even rounding")
     p_coords.add_argument("--width", type=int, default=1920)
@@ -80,6 +89,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub.add_parser("sandbox-probe", help="Probe host Linux Landlock ABI")
 
     args = ap.parse_args(argv)
+    if args.cmd == "drivers":
+        print(json.dumps({"drivers": list_driver_matrix()}, indent=2))
+        return 0
+
+    if args.cmd == "eval-live":
+        rep = run_live_browser_suite(
+            vlm_base_url=args.vlm_base_url or None,
+            vlm_model=args.model or None,
+            out_path=args.out or None,
+        )
+        print(json.dumps(rep, indent=2))
+        return 0 if rep["passedScenarios"] == rep["totalScenarios"] else 2
     if args.cmd == "secbench":
         gates = {"G1": True, "G2": True, "G3": True, "G4": True, "G5": True}
         for g in str(args.disable_gates).split(","):

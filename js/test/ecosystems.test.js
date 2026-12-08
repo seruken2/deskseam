@@ -248,7 +248,7 @@ test("MCP JSON-RPC 2.0 stdio server 18-tool round-trip (Node & Python)", () => {
   assert.equal(nodeMcp.status, 0, nodeMcp.stderr);
   const nodeLines = nodeMcp.stdout.trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(nodeLines[0].result.serverInfo.name, "deskseam-mcp");
-  assert.equal(nodeLines[0].result.serverInfo.version, "0.4.0");
+  assert.equal(nodeLines[0].result.serverInfo.version, "0.5.0");
   assert.equal(nodeLines[1].result.tools.length, 18);
   assert.equal(nodeLines[2].result.structuredContent.totalCases, 24);
   assert.equal(nodeLines[2].result.structuredContent.passedCases, 24);
@@ -265,7 +265,7 @@ test("MCP JSON-RPC 2.0 stdio server 18-tool round-trip (Node & Python)", () => {
   });
   assert.equal(pyMcp.status, 0, pyMcp.stderr);
   const pyLines = pyMcp.stdout.trim().split("\n").map((l) => JSON.parse(l));
-  assert.equal(pyLines[0].result.serverInfo.version, "0.4.0");
+  assert.equal(pyLines[0].result.serverInfo.version, "0.5.0");
   assert.equal(pyLines[1].result.tools.length, 18);
   assert.equal(pyLines[2].result.structuredContent.passedCases, 24);
   assert.equal(pyLines[7].result.structuredContent.decision, "ALLOW");

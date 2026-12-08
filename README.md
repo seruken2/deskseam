@@ -1,10 +1,10 @@
-# DeskSeam v0.4.0
+# DeskSeam v0.5.0
 
-**Deterministic host-side control plane, real Playwright & Linux X11 runtime drivers, 18-tool Computer Use MCP server, Action IR v1.0, 2D IFC firewall, Chrome MV3 DOM Guard, and verifiable `.cuatrace` v2 audit suite for Computer Use Agents.**
+**Deterministic host-side control plane, Cross-OS (`Playwright`, `X11`, `Wayland`, `macOS AX`, `Windows UIA`) drivers, 6-app live Chromium evaluation harness, 18-tool Computer Use MCP server, Action IR v1.0, 2D IFC firewall, Chrome MV3 DOM Guard, and verifiable `.cuatrace` v2 audit suite for Computer Use Agents.**
 
 - Interactive live workbench & trace replay: [seruken.io/computer-use](https://seruken.io/computer-use)
 - Zero external runtime dependencies in core: Pure-ESM JavaScript (`js/src/` — zero `node:*` imports for browser/Node parity) + Pure-stdlib Python 3.10+ (`python/deskseam/` with `py.typed`)
-- First-class P0 execution & protocol tooling: **`PlaywrightBrowserDriver`**, **`LinuxX11Driver` (`xdotool`/`Xvfb`)**, **`DeskSeamController` Observe→Plan→Validate→Act→Verify runtime**, **18-Tool MCP JSON-RPC Server (`deskseam-mcp`)**, **Chrome MV3 Extension**, and **Offline Ed25519 + Deterministic CBOR Verifier**.
+- First-class P0 execution & protocol tooling: **`PlaywrightBrowserDriver`**, **`LinuxX11Driver` (`xdotool`/`Xvfb`)**, **`LinuxWaylandDriver`**, **`MacOSAccessibilityDriver`**, **`WindowsUIADriver`**, **`DeskSeamController` Observe→Plan→Validate→Act→Verify runtime**, **Live 6-App Benchmark Harness (`deskseam eval-live`)**, **18-Tool MCP JSON-RPC Server (`deskseam-mcp`)**, **Chrome MV3 Extension**, and **Offline Ed25519 + Deterministic CBOR Verifier**.
 
 ---
 

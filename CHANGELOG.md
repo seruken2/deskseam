@@ -2,6 +2,15 @@
 
 All notable changes to DeskSeam are documented in this file.
 
+## [0.5.0] - 2026-12-08
+
+### Added
+- **Cross-OS Desktop Drivers (`python/deskseam/drivers/`):**
+  - Added `LinuxWaylandDriver` (WAYLAND_DISPLAY + `ydotool` + `grim` + compositor IPC + RemoteDesktop portal spec), `MacOSAccessibilityDriver` (`AXUIElement` + `AXSecureTextField` Channel B detection + Quartz/Retina), `WindowsUIADriver` (Win32 UIA `IsPassword` detection + per-monitor DPI), `VirtualFramebufferDriver.capabilities()`, and unified `select_driver()` / `list_driver_matrix()` discovery factory.
+- **Live 6-App Chromium Multi-App E2E Benchmark Harness (`python/deskseam/eval_harness.py`):**
+  - Evaluates Baseline vs DeskSeam-protected runs end-to-end across 6 real local web apps in headless Chromium (IAM Role Editor VPI, Support Queue `ir.thought` CoT scrub, Deploy Modal DOM visual TOCTOU shift, OAuth Bound Consent `bindConsent`, Vault Password Channel B proof, and 720p IEEE-754 `smart_resize` checkout verification) with real phase latencies and `.cuatrace v2` Merkle root checks, plus pluggable `--vlm-base-url` OpenAI-compatible VLM runner.
+- **Registry Publishing Workflow:** Added `.github/workflows/publish.yml` supporting npm provenance and PyPI OIDC Trusted Publishing on tagged releases.
+
 ## [0.4.0] - 2026-12-08
 
 ### Added
