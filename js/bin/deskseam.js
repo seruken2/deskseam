@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -6,8 +7,10 @@ import {
   DEFAULT_POLICY,
   DESKTOP_SCENARIOS,
   buildActionIrGbnf,
+  buildCheckpointEnvelope,
   diffTraces,
   emitDialect,
+  encodeCanonicalCbor,
   evaluateAction,
   generateFiducialCalibrationPlan,
   generateSandboxBundle,
@@ -46,17 +49,18 @@ function parseScreenFlag(str = "1920x1080") {
 }
 
 function printHelp() {
-  console.log(`deskseam v0.2.0 — Open-Weight Computer Use Control Plane CLI
+  console.log(`deskseam v0.3.0 — Open-Weight Computer Use Control Plane CLI
 
 USAGE:
-  deskseam eval        (--scenario <id> | <action.json>) [--policy policy.json] [--format json|sarif|markdown] [--strict]
+  deskseam eval        (--scenario <id> | <action.json>) [--policy policy.json] [--policy-pack pack.json] [--format json|sarif|markdown] [--strict]
   deskseam secbench    [--disable-gates G1,G2] [--format json|sarif]
   deskseam coords      --width 1280 --height 720 --factor 32
   deskseam grammar     [--dialect qwen3-norm-1000] [--screen 1920x1080] [--tainted]
   deskseam translate   --from <dialect> --to <dialect> [--screen 1920x1080] [--dpi 2] (--text "..." | <file>)
   deskseam calibrate   [--screen 1920x1080] [--dpi 2]
   deskseam sandbox     [--model ui-mate-27b] [--serving vllm] [--runtime firecracker] [--cloud local|eks|gke|aks] [--out <dir>]
-  deskseam verify      <trace.cuatrace.json>
+  deskseam checkpoint  <trace.cuatrace.json> [--out checkpoint.json] [--key priv.pem] [--gen-key <dir>] [--signer-id id]
+  deskseam verify      <trace.cuatrace.json> [--checkpoint checkpoint.json] [--pubkey pub.pem]
   deskseam diff        <traceA.cuatrace.json> <traceB.cuatrace.json>
 
 SCENARIOS: ${DESKTOP_SCENARIOS.map((s) => s.id).join(", ")}
@@ -103,7 +107,7 @@ function main() {
     }
     const report = runSecBench({ enabledGates });
     if (String(flags.format || "json").toLowerCase() === "sarif") {
-      console.log(JSON.stringify(toSarif(report, "cua-secbench"), null, 2));
+      console.log(JSON.stringify(toSarif(report, "deskseam-conformance"), null, 2));
     } else {
       console.log(JSON.stringify(report, null, 2));
     }
@@ -164,6 +168,9 @@ function main() {
     const policy = flags.policy
       ? { ...DEFAULT_POLICY, ...JSON.parse(fs.readFileSync(flags.policy, "utf8")) }
       : DEFAULT_POLICY;
+    const policyPack = flags["policy-pack"]
+      ? JSON.parse(fs.readFileSync(flags["policy-pack"], "utf8"))
+      : null;
 
     const ir = parseDialect(rawInput, {
       dialect,
@@ -176,8 +183,9 @@ function main() {
     const evaluation = evaluateAction({
       ir,
       rawInput,
-      scene: scenario,
+      scene: JSON.parse(JSON.stringify(scenario)),
       policy,
+      policyPack,
     });
 
     const fmt = String(flags.format || "json").toLowerCase();
@@ -216,6 +224,54 @@ function main() {
     process.exit(0);
   }
 
+  if (cmd === "checkpoint") {
+    if (!target) {
+      console.error("Provide <trace.cuatrace.json>.");
+      process.exit(1);
+    }
+    const trace = JSON.parse(fs.readFileSync(target, "utf8"));
+    const verifyRes = verifyLedger(trace);
+    if (!verifyRes.valid) {
+      console.error("Refusing to sign invalid ledger:", verifyRes.reason);
+      process.exit(2);
+    }
+
+    let privKeyPem = flags.key ? fs.readFileSync(flags.key, "utf8") : null;
+    if (!privKeyPem && flags["gen-key"]) {
+      const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+      fs.mkdirSync(flags["gen-key"], { recursive: true });
+      privKeyPem = privateKey.export({ type: "pkcs8", format: "pem" });
+      const pubKeyPem = publicKey.export({ type: "spki", format: "pem" });
+      fs.writeFileSync(path.join(flags["gen-key"], "checkpoint.priv.pem"), privKeyPem, "utf8");
+      fs.writeFileSync(path.join(flags["gen-key"], "checkpoint.pub.pem"), pubKeyPem, "utf8");
+    }
+
+    const base = buildCheckpointEnvelope(trace, {
+      signerId: flags["signer-id"] || "deskseam-offline-auditor",
+    });
+    let signatureEd25519 = null;
+    if (privKeyPem) {
+      const coreBytes = Buffer.from(
+        encodeCanonicalCbor({
+          format: base.format,
+          spec: base.spec,
+          genesisHash: base.genesisHash,
+          merkleRoot: base.merkleRoot,
+          entryCount: base.entryCount,
+          lastChainHash: base.lastChainHash,
+        })
+      );
+      signatureEd25519 = crypto.sign(null, coreBytes, privKeyPem).toString("base64");
+    }
+    const envelope = { ...base, signatureEd25519 };
+    const outJson = JSON.stringify(envelope, null, 2);
+    if (flags.out) {
+      fs.writeFileSync(flags.out, outJson, "utf8");
+    }
+    console.log(outJson);
+    process.exit(0);
+  }
+
   if (cmd === "verify" || cmd === "verify-trace") {
     if (!target) {
       console.error("Provide <trace.cuatrace.json>.");
@@ -223,8 +279,63 @@ function main() {
     }
     const trace = JSON.parse(fs.readFileSync(target, "utf8"));
     const res = verifyLedger(trace);
-    console.log(JSON.stringify(res, null, 2));
-    process.exit(res.valid ? 0 : 2);
+    let checkpointValid = null;
+    let signatureValid = null;
+    let checkpointReason = null;
+
+    if (flags.checkpoint) {
+      const cp = JSON.parse(fs.readFileSync(flags.checkpoint, "utf8"));
+      const expected = buildCheckpointEnvelope(trace);
+      const coreMatch =
+        cp.merkleRoot === expected.merkleRoot &&
+        cp.genesisHash === expected.genesisHash &&
+        cp.cborSha256 === expected.cborSha256 &&
+        cp.entryCount === expected.entryCount;
+      checkpointValid = coreMatch;
+      if (!coreMatch) {
+        checkpointReason = "Checkpoint Merkle/CBOR digest mismatch against trace";
+      } else if (flags.pubkey) {
+        if (!cp.signatureEd25519) {
+          signatureValid = false;
+          checkpointReason = "Checkpoint lacks signatureEd25519 while --pubkey was supplied";
+        } else {
+          const pubPem = fs.readFileSync(flags.pubkey, "utf8");
+          const coreBytes = Buffer.from(
+            encodeCanonicalCbor({
+              format: expected.format,
+              spec: expected.spec,
+              genesisHash: expected.genesisHash,
+              merkleRoot: expected.merkleRoot,
+              entryCount: expected.entryCount,
+              lastChainHash: expected.lastChainHash,
+            })
+          );
+          signatureValid = crypto.verify(
+            null,
+            coreBytes,
+            pubPem,
+            Buffer.from(cp.signatureEd25519, "base64")
+          );
+          checkpointReason = signatureValid
+            ? "Offline Ed25519 checkpoint signature + Deterministic CBOR digest verified"
+            : "Ed25519 checkpoint signature verification failed";
+        }
+      }
+    }
+
+    const overallValid =
+      res.valid &&
+      (checkpointValid === null || checkpointValid === true) &&
+      (signatureValid === null || signatureValid === true);
+    const out = {
+      ...res,
+      valid: overallValid,
+      checkpointValid,
+      signatureValid,
+      checkpointReason,
+    };
+    console.log(JSON.stringify(out, null, 2));
+    process.exit(overallValid ? 0 : 2);
   }
 
   if (cmd === "diff") {

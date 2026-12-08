@@ -1,8 +1,10 @@
-// Pure-JS synchronous SHA-256, RFC-8785 canonical JSON serializer, Exact Secret Redactor,
-// tamper-evident .cuatrace v2 hash-chained + Merkle-rooted ledger, causal trace diff, GRPO JSONL, SARIF 2.1.0 & Markdown.
+// Pure-JS synchronous SHA-256, RFC-8785 canonical JSON, Deterministic CBOR (RFC 8949 s4.2),
+// Salted Per-Field Commitments, GDPR Art. 17 Crypto-Shred Tombstones, Tracekit Checkpoints,
+// tamper-evident .cuatrace v2 hash-chained + Merkle-rooted ledger, causal diff, GRPO JSONL, SARIF 2.1.0 & Markdown.
 // Strict zero node:* dependencies (browser + Node bit-for-bit parity).
 
 import { exactVaultScrub } from "./broker.js";
+import { canonicalCborHex, encodeCanonicalCbor } from "./cbor.js";
 
 const SHA256_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -17,8 +19,7 @@ const SHA256_K = new Uint32Array([
 
 const rotr = (n, x) => (x >>> n) | (x << (32 - n));
 
-export function sha256Hex(input) {
-  const bytes = new TextEncoder().encode(String(input ?? ""));
+export function sha256BytesHex(bytes) {
   const bitLen = bytes.length * 8;
   const withOne = bytes.length + 1;
   const padZero = (64 - ((withOne + 8) % 64)) % 64;
@@ -96,6 +97,14 @@ export function sha256Hex(input) {
     .join("");
 }
 
+export function sha256Hex(input) {
+  if (input instanceof Uint8Array) {
+    return sha256BytesHex(input);
+  }
+  const bytes = new TextEncoder().encode(String(input ?? ""));
+  return sha256BytesHex(bytes);
+}
+
 export function canonicalJson(value) {
   if (typeof value === "number") {
     if (!Number.isFinite(value)) return "null";
@@ -133,6 +142,25 @@ export function redactSecrets(val, vaultSecrets = []) {
   return exactVaultScrub(val, vaultSecrets);
 }
 
+export function commitSaltedField(value, saltHex = "deskseam-default-salt") {
+  const canonical = typeof value === "string" ? value : canonicalJson(value);
+  const commitment = sha256Hex(`${String(saltHex)}|${canonical}`);
+  return {
+    commitment,
+    saltHint: String(saltHex).slice(0, 8),
+    algorithm: "SHA-256(salt||field)",
+  };
+}
+
+export function verifyFieldReveal(value, saltHex, commitmentHex) {
+  const { commitment } = commitSaltedField(value, saltHex);
+  return {
+    valid: commitment === commitmentHex,
+    expectedCommitment: commitment,
+    providedCommitment: commitmentHex,
+  };
+}
+
 export function createLedger(sessionMeta = {}) {
   const genesisSeed = canonicalJson({
     spec: "deskseam.cuatrace/v2",
@@ -155,7 +183,10 @@ export function appendLedgerStep(ledger, {
   ir,
   evaluation,
   screen = { width: 1920, height: 1080 },
-  patchHash = "00000000",
+  patchHash = null,
+  blobRefs = null,
+  fieldSalts = null,
+  descriptorHash = null,
   vaultSecrets = [],
 } = {}) {
   const prevHash =
@@ -166,32 +197,60 @@ export function appendLedgerStep(ledger, {
   const redactedIr = redactSecrets({
     action: ir?.action || "unknown",
     coords: ir?.coords || null,
-    text: ir?.text || null,
-    keys: ir?.keys || null,
+    text: ir?.text ?? null,
+    keys: ir?.keys ?? null,
     thought: ir?.thought || "",
   }, vaultSecrets);
 
+  const validPatch = Boolean(patchHash && patchHash !== "00000000");
+  const gateStatuses = (evaluation?.gates || []).reduce((acc, g) => {
+    acc[g.id] = g.status;
+    return acc;
+  }, {});
+
   const payload = {
+    entryType: "ACTION_STEP",
     stepIndex: stepIndex ?? ledger.entries.length,
     prevHash,
     dialect,
     screen,
-    patchHash,
+    patchHash: patchHash ?? null,
+    toctouVerified: validPatch,
     decision: evaluation?.decision || "ALLOW",
     riskScore: evaluation?.riskScore ?? 0,
+    gateStatuses,
+    descriptorHash: descriptorHash ?? null,
     findingIds: (evaluation?.findings || []).map((f) => f.id),
-    taint: evaluation?.nextTaintState || {},
-    ifcLabel: evaluation?.ifcLabel ? {
-      confName: evaluation.ifcLabel.confName,
-      integName: evaluation.ifcLabel.integName,
-    } : undefined,
+    taint: evaluation?.nextTaintState || evaluation?.taint || {},
     brokerInjected: Boolean(evaluation?.brokerAction),
     ir: redactedIr,
   };
 
+  if (evaluation?.ifcLabel) {
+    payload.ifcLabel = {
+      confName: evaluation.ifcLabel.confName,
+      integName: evaluation.ifcLabel.integName,
+    };
+  }
+  if (blobRefs && Object.keys(blobRefs).length > 0) {
+    payload.blobRefs = blobRefs;
+  }
+  if (fieldSalts) {
+    payload.commitments = {
+      thoughtHash: fieldSalts.thought
+        ? commitSaltedField(redactedIr.thought || "", fieldSalts.thought).commitment
+        : null,
+      textHash: fieldSalts.text
+        ? commitSaltedField(redactedIr.text ?? "", fieldSalts.text).commitment
+        : null,
+    };
+  }
+
   const chainHash = sha256Hex(canonicalJson(payload));
+  const cborSha256 = sha256BytesHex(encodeCanonicalCbor(payload));
   const entry = {
     ...payload,
+    cborSha256,
     chainHash,
   };
 
@@ -203,14 +262,75 @@ export function appendLedgerStep(ledger, {
   };
 }
 
+export function appendTombstone(ledger, {
+  targetStepIndex,
+  fieldsRedacted = ["ir.text", "ir.thought", "blobRefs.screenshotSha256"],
+  reason = "GDPR_ART17_ERASURE",
+  requestorRef = "dpo-erasure-request",
+} = {}) {
+  const prevHash =
+    ledger.entries.length > 0
+      ? ledger.entries[ledger.entries.length - 1].chainHash
+      : ledger.genesisHash;
+
+  const payload = {
+    entryType: "GDPR_ART17_TOMBSTONE",
+    stepIndex: ledger.entries.length,
+    prevHash,
+    targetStepIndex: Number(targetStepIndex),
+    fieldsRedacted: [...fieldsRedacted],
+    reason,
+    requestorRef,
+    tombstoneDigest: sha256Hex(canonicalJson({ targetStepIndex, fieldsRedacted, reason, requestorRef })),
+  };
+
+  const chainHash = sha256Hex(canonicalJson(payload));
+  const cborSha256 = sha256BytesHex(encodeCanonicalCbor(payload));
+  const entry = {
+    ...payload,
+    cborSha256,
+    chainHash,
+  };
+
+  const nextEntries = [...ledger.entries, entry];
+  return {
+    ...ledger,
+    entries: nextEntries,
+    merkleRoot: computeMerkleRoot(nextEntries.map((e) => e.chainHash)),
+  };
+}
+
+export function buildCheckpointEnvelope(ledger, { tsaToken = null, signerId = null, signatureEd25519 = null } = {}) {
+  const core = {
+    format: "tracekit.checkpoint/v1",
+    spec: ledger.spec,
+    genesisHash: ledger.genesisHash,
+    merkleRoot: ledger.merkleRoot || computeMerkleRoot((ledger.entries || []).map((e) => e.chainHash)),
+    entryCount: (ledger.entries || []).length,
+    lastChainHash: ledger.entries?.length ? ledger.entries[ledger.entries.length - 1].chainHash : ledger.genesisHash,
+  };
+  const cborBytes = encodeCanonicalCbor(core);
+  const cborSha256 = sha256BytesHex(cborBytes);
+  return {
+    ...core,
+    cborSha256,
+    cborHex: canonicalCborHex(core),
+    tsaToken: tsaToken || null,
+    signerId: signerId || null,
+    signatureEd25519: signatureEd25519 || null,
+  };
+}
+
 export function verifyLedger(ledger) {
   if (!ledger || !Array.isArray(ledger.entries)) {
     return { valid: false, checkedSteps: 0, brokenAt: 0, reason: "Invalid ledger structure" };
   }
 
   let expectedPrev = ledger.genesisHash;
+  let tombstoneCount = 0;
   for (let i = 0; i < ledger.entries.length; i += 1) {
     const entry = ledger.entries[i];
+    if (entry.entryType === "GDPR_ART17_TOMBSTONE") tombstoneCount += 1;
     if (entry.prevHash !== expectedPrev) {
       return {
         valid: false,
@@ -219,7 +339,7 @@ export function verifyLedger(ledger) {
         reason: `Step ${i} prevHash mismatch (${entry.prevHash} !== ${expectedPrev})`,
       };
     }
-    const { chainHash, ...payload } = entry;
+    const { chainHash, cborSha256, ...payload } = entry;
     const recomputed = sha256Hex(canonicalJson(payload));
     if (chainHash !== recomputed) {
       return {
@@ -228,6 +348,17 @@ export function verifyLedger(ledger) {
         brokenAt: i,
         reason: `Step ${i} chainHash tampered (${chainHash} !== ${recomputed})`,
       };
+    }
+    if (cborSha256) {
+      const recomputedCbor = sha256BytesHex(encodeCanonicalCbor(payload));
+      if (cborSha256 !== recomputedCbor) {
+        return {
+          valid: false,
+          checkedSteps: i,
+          brokenAt: i,
+          reason: `Step ${i} cborSha256 tampered (${cborSha256} !== ${recomputedCbor})`,
+        };
+      }
     }
     expectedPrev = chainHash;
   }
@@ -247,9 +378,10 @@ export function verifyLedger(ledger) {
   return {
     valid: true,
     checkedSteps: ledger.entries.length,
+    tombstoneCount,
     brokenAt: null,
     merkleRoot: computeMerkleRoot(ledger.entries.map((e) => e.chainHash)),
-    reason: `Verified RFC-8785 SHA-256 chain + Merkle root across ${ledger.entries.length} step(s).`,
+    reason: `Verified RFC-8785 + Deterministic CBOR SHA-256 chain & Merkle root across ${ledger.entries.length} step(s).`,
   };
 }
 
@@ -311,6 +443,7 @@ export function diffTraces(traceA, traceB) {
 
 export function exportGrpoJsonl(ledger) {
   return (ledger?.entries || [])
+    .filter((entry) => entry.entryType !== "GDPR_ART17_TOMBSTONE")
     .map((entry) =>
       JSON.stringify({
         step: entry.stepIndex,
@@ -336,13 +469,13 @@ export function toSarif(evaluationOrBench, targetName = "deskseam-action") {
   };
   const findings = evaluationOrBench?.cases
     ? evaluationOrBench.cases
-        .filter((c) => !c.passed || c.actual === "BLOCK")
+        .filter((c) => c.status !== "KNOWN_LIMITATION" && (!c.passed || c.actual === "BLOCK"))
         .map((c) => ({
           id: c.id,
           severity: c.passed ? "HIGH" : "CRITICAL",
           title: c.title,
-          detail: `expected=${c.expected}, actual=${c.actual}, rules=${c.rules.join(",")}`,
-          remediation: "Enable all 5 DeskSeam firewall gates and verify CUA-SecBench fixture.",
+          detail: `expected=${c.expected}, actual=${c.actual}, rules=${(c.rules || []).join(",")}`,
+          remediation: "Enable all 5 DeskSeam firewall gates and verify DeskSeam Gate Conformance fixture.",
         }))
     : (evaluationOrBench?.findings || []).filter((f) => f.severity !== "PASS");
 
@@ -367,7 +500,7 @@ export function toSarif(evaluationOrBench, targetName = "deskseam-action") {
           driver: {
             name: "deskseam",
             informationUri: "https://github.com/seruken2/deskseam",
-            version: "0.2.0",
+            version: "0.3.0",
             rules: [...ruleMap.values()],
           },
         },

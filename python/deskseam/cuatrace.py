@@ -1,4 +1,4 @@
-"""RFC-8785 Float-Normalized Canonical JSON, .cuatrace v2 Binary Container (CUAT\\x00\\x02 + CAS Blobs), Merkle Root & Causal Trace Diff Engine."""
+"""RFC-8785 Float-Normalized Canonical JSON, Deterministic CBOR (RFC 8949 s4.2), Salted Commitments, GDPR Art.17 Tombstones, .cuatrace v2 Binary Container, Merkle Root & Causal Trace Diff Engine."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ import struct
 import zlib
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
+from .cbor import canonical_cbor_hex, encode_canonical_cbor
 from .firewall import exact_vault_scrub
 
 BINARY_MAGIC = b"CUAT\x00\x02"
 
 
 def _normalize_jcs(value: Any) -> Any:
-    """Match JS JSON.stringify behavior on numbers (whole floats serialize without .0)."""
+    """Match JS JSON.stringify behavior on numbers and preserve explicit nulls."""
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, int):
@@ -32,7 +33,7 @@ def _normalize_jcs(value: Any) -> Any:
     if isinstance(value, list):
         return [_normalize_jcs(v) for v in value]
     if isinstance(value, dict):
-        return {str(k): _normalize_jcs(v) for k, v in sorted(value.items()) if v is not None}
+        return {str(k): _normalize_jcs(v) for k, v in sorted(value.items())}
     return value
 
 
@@ -59,6 +60,17 @@ def compute_merkle_root(hashes: Sequence[str]) -> str:
     return level[0]
 
 
+def commit_salted_field(value: Any, salt_hex: str = "deskseam-default-salt") -> Dict[str, str]:
+    canon = value if isinstance(value, str) else canonical_json(value)
+    commitment = sha256_hex(f"{salt_hex}|{canon}")
+    return {"commitment": commitment, "saltHint": str(salt_hex)[:8], "algorithm": "SHA-256(salt||field)"}
+
+
+def verify_field_reveal(value: Any, salt_hex: str, commitment_hex: str) -> Dict[str, Any]:
+    expected = commit_salted_field(value, salt_hex)["commitment"]
+    return {"valid": expected == commitment_hex, "expectedCommitment": expected, "providedCommitment": commitment_hex}
+
+
 def create_cuatrace_ledger(session_id: str, model: str, screen: Dict[str, int]) -> Dict[str, Any]:
     seed = canonical_json({"spec": "deskseam.cuatrace/v2", "sessionId": session_id, "model": model, "screen": screen})
     return {
@@ -76,39 +88,58 @@ def append_cuatrace_step(
     ir: Dict[str, Any],
     evaluation: Dict[str, Any],
     screen: Dict[str, int],
-    patch_hash: str = "00000000",
+    patch_hash: Optional[str] = None,
     vault_secrets: Optional[List[str]] = None,
+    blob_refs: Optional[Dict[str, str]] = None,
+    field_salts: Optional[Dict[str, str]] = None,
+    descriptor_hash: Optional[str] = None,
 ) -> Dict[str, Any]:
     entries = list(ledger["entries"])
     prev_hash = entries[-1]["chainHash"] if entries else ledger["genesisHash"]
-    ifc = evaluation.get("ifcLabel")
+    redacted_ir = exact_vault_scrub(
+        {
+            "action": ir.get("action") or "unknown",
+            "coords": ir.get("coords"),
+            "text": ir.get("text"),
+            "keys": ir.get("keys"),
+            "thought": ir.get("thought") or "",
+        },
+        vault_secrets,
+    )
+    gate_statuses = {g["id"]: g["status"] for g in evaluation.get("gates", [])}
+    valid_patch = bool(patch_hash and patch_hash != "00000000")
+
     payload: Dict[str, Any] = {
+        "entryType": "ACTION_STEP",
         "stepIndex": len(entries),
         "prevHash": prev_hash,
         "dialect": dialect,
         "screen": screen,
         "patchHash": patch_hash,
+        "toctouVerified": valid_patch,
         "decision": evaluation["decision"],
         "riskScore": evaluation.get("riskScore", 0),
+        "gateStatuses": gate_statuses,
+        "descriptorHash": descriptor_hash,
         "findingIds": [f["id"] for f in evaluation.get("findings", [])],
-        "taint": evaluation.get("taint", {}),
+        "taint": evaluation.get("nextTaintState") or evaluation.get("taint") or {},
         "brokerInjected": bool(evaluation.get("brokerAction")),
-        "ir": exact_vault_scrub(
-            {
-                "action": ir.get("action"),
-                "coords": ir.get("coords"),
-                "text": ir.get("text"),
-                "keys": ir.get("keys"),
-                "thought": ir.get("thought", ""),
-            },
-            vault_secrets,
-        ),
+        "ir": redacted_ir,
     }
+    ifc = evaluation.get("ifcLabel")
     if ifc:
         payload["ifcLabel"] = {"confName": ifc["confName"], "integName": ifc["integName"]}
+    if blob_refs:
+        payload["blobRefs"] = blob_refs
+    if field_salts:
+        payload["commitments"] = {
+            "thoughtHash": commit_salted_field(redacted_ir.get("thought") or "", field_salts["thought"])["commitment"] if field_salts.get("thought") else None,
+            "textHash": commit_salted_field(redacted_ir.get("text") if redacted_ir.get("text") is not None else "", field_salts["text"])["commitment"] if field_salts.get("text") else None,
+        }
 
     chain_hash = sha256_hex(canonical_json(payload))
-    entries.append({**payload, "chainHash": chain_hash})
+    cbor_sha = sha256_hex(encode_canonical_cbor(payload))
+    entries.append({**payload, "cborSha256": cbor_sha, "chainHash": chain_hash})
     return {
         **ledger,
         "entries": entries,
@@ -116,22 +147,91 @@ def append_cuatrace_step(
     }
 
 
+def append_tombstone(
+    ledger: Dict[str, Any],
+    target_step_index: int,
+    fields_redacted: Sequence[str] = ("ir.text", "ir.thought", "blobRefs.screenshotSha256"),
+    reason: str = "GDPR_ART17_ERASURE",
+    requestor_ref: str = "dpo-erasure-request",
+) -> Dict[str, Any]:
+    entries = list(ledger["entries"])
+    prev_hash = entries[-1]["chainHash"] if entries else ledger["genesisHash"]
+    fields = list(fields_redacted)
+    payload: Dict[str, Any] = {
+        "entryType": "GDPR_ART17_TOMBSTONE",
+        "stepIndex": len(entries),
+        "prevHash": prev_hash,
+        "targetStepIndex": int(target_step_index),
+        "fieldsRedacted": fields,
+        "reason": reason,
+        "requestorRef": requestor_ref,
+        "tombstoneDigest": sha256_hex(canonical_json({"targetStepIndex": int(target_step_index), "fieldsRedacted": fields, "reason": reason, "requestorRef": requestor_ref})),
+    }
+    chain_hash = sha256_hex(canonical_json(payload))
+    cbor_sha = sha256_hex(encode_canonical_cbor(payload))
+    entries.append({**payload, "cborSha256": cbor_sha, "chainHash": chain_hash})
+    return {
+        **ledger,
+        "entries": entries,
+        "merkleRoot": compute_merkle_root([e["chainHash"] for e in entries]),
+    }
+
+
+def build_checkpoint_envelope(
+    ledger: Dict[str, Any],
+    *,
+    tsa_token: Optional[str] = None,
+    signer_id: Optional[str] = None,
+    signature_ed25519: Optional[str] = None,
+) -> Dict[str, Any]:
+    entries = ledger.get("entries", [])
+    core = {
+        "format": "tracekit.checkpoint/v1",
+        "spec": ledger["spec"],
+        "genesisHash": ledger["genesisHash"],
+        "merkleRoot": ledger.get("merkleRoot") or compute_merkle_root([e["chainHash"] for e in entries]),
+        "entryCount": len(entries),
+        "lastChainHash": entries[-1]["chainHash"] if entries else ledger["genesisHash"],
+    }
+    cbor_bytes = encode_canonical_cbor(core)
+    return {
+        **core,
+        "cborSha256": sha256_hex(cbor_bytes),
+        "cborHex": cbor_bytes.hex(),
+        "tsaToken": tsa_token,
+        "signerId": signer_id,
+        "signatureEd25519": signature_ed25519,
+    }
+
+
 def verify_ledger(ledger: Dict[str, Any]) -> Dict[str, Any]:
     entries = ledger.get("entries", [])
     expected_prev = ledger.get("genesisHash")
+    tombstones = 0
     for idx, entry in enumerate(entries):
+        if entry.get("entryType") == "GDPR_ART17_TOMBSTONE":
+            tombstones += 1
         if entry.get("prevHash") != expected_prev:
             return {"valid": False, "brokenAt": idx, "reason": "prevHash mismatch"}
-        payload = {k: v for k, v in entry.items() if k != "chainHash"}
+        payload = {k: v for k, v in entry.items() if k not in ("chainHash", "cborSha256")}
         recomputed = sha256_hex(canonical_json(payload))
         if entry.get("chainHash") != recomputed:
             return {"valid": False, "brokenAt": idx, "reason": "chainHash tampered"}
+        if entry.get("cborSha256"):
+            recomputed_cbor = sha256_hex(encode_canonical_cbor(payload))
+            if entry["cborSha256"] != recomputed_cbor:
+                return {"valid": False, "brokenAt": idx, "reason": "cborSha256 tampered"}
         expected_prev = recomputed
     if ledger.get("merkleRoot"):
         expected_m = compute_merkle_root([e["chainHash"] for e in entries])
         if ledger["merkleRoot"] != expected_m:
             return {"valid": False, "brokenAt": len(entries) - 1, "reason": "merkleRoot mismatch"}
-    return {"valid": True, "checkedSteps": len(entries), "merkleRoot": expected_prev if not ledger.get("merkleRoot") else ledger["merkleRoot"]}
+    return {
+        "valid": True,
+        "checkedSteps": len(entries),
+        "tombstoneCount": tombstones,
+        "merkleRoot": expected_prev if not ledger.get("merkleRoot") else ledger["merkleRoot"],
+    }
 
 
 def write_cuatrace_v2_binary(

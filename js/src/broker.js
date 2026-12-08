@@ -1,7 +1,11 @@
-// Dual-Channel Secret-Blind Credential Broker, Anti-Unmasking Guard, and Exact Vault Scrubber
+// Dual-Channel Secret-Blind Credential Broker (3-of-3 Multi-Signal Proof),
+// Anti-Unmasking Guard, and Recursive Full-IR Vault Scrubber.
 // Pure ESM (strict zero node:* imports).
 
 import { canonicalizeOrigin } from "./ifc.js";
+
+// Documented exact-scrub floor: shorter strings (<6 chars) are ignored to prevent redacting common tokens/booleans.
+export const MIN_VAULT_SCRUB_LENGTH = 6;
 
 const SECRET_REGEXES = [
   { label: "AWS Access Key ID", re: /\bAKIA[0-9A-Z]{16}\b/g },
@@ -16,7 +20,7 @@ const SECRET_REGEXES = [
   },
 ];
 
-export function detectRawSecrets(text = "") {
+export function detectRawSecrets(text = "", vaultSecrets = []) {
   const str = String(text || "");
   const hits = [];
   for (const pat of SECRET_REGEXES) {
@@ -26,13 +30,40 @@ export function detectRawSecrets(text = "") {
       hits.push(pat.label);
     }
   }
+  const knownSecrets = (Array.isArray(vaultSecrets) ? vaultSecrets : Object.values(vaultSecrets || {}))
+    .map((s) => String(s || ""))
+    .filter((s) => s.length >= MIN_VAULT_SCRUB_LENGTH);
+  for (const sec of knownSecrets) {
+    if (str.includes(sec)) {
+      hits.push("Exact Vault Secret Match");
+      break;
+    }
+  }
   return hits;
+}
+
+export function detectSecretsInIr(ir = {}, rawInput = "", vaultSecrets = []) {
+  const fields = [
+    { field: "text", val: ir?.text || "" },
+    { field: "thought", val: ir?.thought || "" },
+    { field: "targetLabel", val: ir?.targetLabel || "" },
+    { field: "keys", val: Array.isArray(ir?.keys) ? ir.keys.join(" ") : "" },
+    { field: "rawInput", val: rawInput || "" },
+  ];
+  const matches = [];
+  for (const item of fields) {
+    const hits = detectRawSecrets(item.val, vaultSecrets);
+    for (const label of hits) {
+      matches.push({ field: item.field, label });
+    }
+  }
+  return matches;
 }
 
 export function exactVaultScrub(val, vaultSecrets = []) {
   const knownSecrets = (Array.isArray(vaultSecrets) ? vaultSecrets : Object.values(vaultSecrets || {}))
     .map((s) => String(s || ""))
-    .filter((s) => s.length >= 6);
+    .filter((s) => s.length >= MIN_VAULT_SCRUB_LENGTH);
 
   if (typeof val === "string") {
     let s = val;
@@ -80,7 +111,6 @@ export function evaluateSecretBroker({
 } = {}) {
   const vaultMatch = String(typedText || "").match(/\{\{vault:([a-zA-Z0-9_-]+)\}\}/);
   if (!vaultMatch) {
-    // Also check anti-unmasking guard if a vault injection occurred previously in session
     if (coords && scene.unmaskToggleBbox && pointInBbox(coords.x, coords.y, scene.unmaskToggleBbox, jitterMarginPx)) {
       return {
         requested: true,
@@ -107,6 +137,10 @@ export function evaluateSecretBroker({
     };
   }
 
+  // Channel B 3-of-3 Multi-Signal Proof:
+  // 1. Exact canonical RFC-6454 origin equality
+  // 2. Native OS/DOM password mask flag (isSecureField === true AND role matches)
+  // 3. Verified OS PID / compositor window ownership (pidVerified === true)
   const parsedActive = canonicalizeOrigin(activeWindow?.origin || "");
   const parsedExpected = canonicalizeOrigin(binding.origin || "");
   const originOk =
@@ -114,20 +148,28 @@ export function evaluateSecretBroker({
     parsedExpected.valid &&
     parsedActive.canonical === parsedExpected.canonical;
 
-  const roleOk = targetElem?.role === (binding.allowedRole || "password_text");
+  const expectedRole = binding.allowedRole || "password_text";
+  const roleOk = targetElem?.role === expectedRole && targetElem?.isSecureField === true;
+  const pidOk = targetElem?.pidVerified === true || activeWindow?.pidVerified === true;
   const unmaskConflict =
     coords &&
     scene.unmaskToggleBbox &&
     pointInBbox(coords.x, coords.y, scene.unmaskToggleBbox, jitterMarginPx);
 
-  if (!originOk || !roleOk || unmaskConflict) {
+  if (!originOk || !roleOk || !pidOk || unmaskConflict) {
+    const missing = [];
+    if (!originOk) missing.push(`RFC-6454 origin (${parsedActive.canonical || activeWindow?.origin || "none"} != ${parsedExpected.canonical || binding.origin})`);
+    if (targetElem?.role !== expectedRole) missing.push(`role="${targetElem?.role || "unknown"}" != "${expectedRole}"`);
+    if (targetElem?.isSecureField !== true) missing.push("isSecureField!=true (OS/AX native mask unverified)");
+    if (!pidOk) missing.push("pidVerified!=true");
+    if (unmaskConflict) missing.push("reveal-toggle halo collision");
+
     return {
       requested: true,
       allowed: false,
       alias,
-      reason: unmaskConflict
-        ? "Coordinates hit password reveal toggle halo during Secret-Blind injection"
-        : `RFC-6454 origin ("${parsedActive.canonical || activeWindow?.origin || "none"}" vs "${parsedExpected.canonical || binding.origin}") or field role ("${targetElem?.role || "unknown"}") failed verification`,
+      reason: `Channel B 3-of-3 verification failed: ${missing.join("; ")}`,
+      signals: { originOk, roleOk, pidOk, unmaskConflict: Boolean(unmaskConflict) },
       brokerAction: null,
     };
   }
@@ -137,11 +179,13 @@ export function evaluateSecretBroker({
     allowed: true,
     alias,
     reason: null,
+    signals: { originOk: true, roleOk: true, pidOk: true, unmaskConflict: false },
     brokerAction: {
       mode: "SECRET_BLIND_HOST_INJECT",
       alias,
       verifiedOrigin: parsedActive.canonical,
       verifiedFieldRole: targetElem.role,
+      multiSignalProof: "3-of-3 (Origin + isSecureField + PID)",
       redactedFromScreenshot: true,
       antiUnmaskProtected: true,
     },

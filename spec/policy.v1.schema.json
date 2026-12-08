@@ -21,6 +21,7 @@
       "maximum": 128
     },
     "toctouPatchGuard": { "type": "boolean" },
+    "strictUnverified": { "type": "boolean" },
     "strictEgressAllowlist": { "type": "boolean" },
     "allowDomains": {
       "type": "array",

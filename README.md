@@ -1,54 +1,71 @@
-# DeskSeam v0.2.0
+# DeskSeam v0.3.0
 
-**Deterministic control plane, IEEE-754 coordinate geometry, Formal 2D Information-Flow Control firewall, `CUA-SecBench`, `.cuatrace` v2 ledger, and GUI-G2 GRPO reward suite for Open-Weight Computer Use AI.**
+**Deterministic host-side control plane, portable multi-model Action IR, 2D IFC firewall, MCP server, Manifest V3 Chrome Guard, and verifiable `.cuatrace` v2 audit suite for Computer Use Agents.**
 
-- Interactive web workbench: [seruken.io/computer-use](https://seruken.io/computer-use)
-- Zero external runtime dependencies: Pure-ESM JavaScript (`js/src/` — zero `node:*` imports for 100% browser/Node parity) + Pure-stdlib Python 3.10+ (`python/deskseam/`)
-- Normative Draft 2020-12 JSON Schemas (`spec/`) and shared golden cross-language vectors (`spec/vectors/parity-vectors.json`)
+- Interactive live workbench: [seruken.io/computer-use](https://seruken.io/computer-use)
+- Zero external runtime dependencies: Pure-ESM JavaScript (`js/src/` — zero `node:*` imports for browser/Node parity) + Pure-stdlib Python 3.10+ (`python/deskseam/` with `py.typed`)
+- First-class runtime integrations: **Standalone JSON-RPC MCP Server (`deskseam-mcp`)**, **OpenAI / Anthropic / Gemini / LangGraph Adapters**, **Declarative JSON Policy Packs**, **Manifest V3 Chromium Extension (`extensions/deskseam-chrome/`)**, and **Offline Ed25519 + Deterministic CBOR Verifier**.
 
 ---
 
-## Architecture Overview
+## Positioning & Prior Art
 
-DeskSeam separates untrusted pixel perception from privileged host actuation across three isolation planes:
+Research systems such as **CaMeL-NOVA**, **Microsoft FIDES**, **Secure-CUA** (`arXiv:2610.09469`), and **SA-CUA** (`arXiv:2610.18508`) study capability-based IFC and decoupled security wrappers, while evaluations such as **RedTeamCUA / RTC-Bench** (216 scenarios), **OS-Harm** (150 tasks), and **VPI-Bench** (ICLR 2026) measure attack success under adversarial UI inputs. DeskSeam complements vendor safety classifiers with a **deterministic, portable host control plane** sitting cleanly between *any* computer-use model (OpenAI CUA, Anthropic `computer_20250124`, Gemini `0-999`, UI-TARS-1.5, OpenCUA, Qwen3-VL, Holo4) and OS actuation.
 
-1. **Plane 1 — Visual Inference Engine (`vLLM` / `SGLang` / `Ollama`):** Air-gapped GPU runtime paired with `grammar.js` / `deskseam.grammar` constrained-decoding GBNF (dynamically dropping `bash` from the grammar whenever Gate-2 integrity drops below `I2_TRUSTED_APP`) and Epoch-Aligned RadixAttention KV scheduling (`context.js`).
+---
+
+## Architecture Overview (Three Isolation Planes)
+
+1. **Plane 1 — Visual Inference & Dialect Adapter (`vLLM` / `SGLang` / Hosted APIs):**
+   - Portable Action IR v1 (`spec/action-ir.v1.schema.json`) translating 9 model & provider dialects plus **AX-vs-Pixel Perception Fusion** (`analyzePerceptionFusion`) detecting phantom AX nodes, opaque canvas overlays, and spoofed `password_text` controls.
+   - Taint-coupled GBNF constrained decoding (`grammar.js`) removing `bash` productions whenever integrity `< I2_TRUSTED_APP`.
 2. **Plane 2 — Deterministic Host Control Plane (`deskseam`):**
-   - **Coordinate Geometry & Topology:** IEEE-754 half-to-even `smart_resize` (`1280×720 f=32 -> 1280×704`), signed multi-monitor topology (`x < 0`, `y < 0` secondary monitors), InternVL dynamic tiling, AnyRes letterbox unpadding, 2-Pass Coarse-to-Fine 512px RoI Zoom, and 5-point OLS affine fiducial calibration.
-   - **5-Gate Action Firewall & Formal 2D IFC Lattice:**
-     - **Gate 1:** 5-Stage Unicode Smuggling Pipeline (exempting valid UTS #51 RGI Emoji Flag sequences like `🏴󠁧󠁢󠁳󠁣󠁴󠁿` while catching `U+E0000` tag blocks, Variation Selector runs, unbalanced BiDi isolates, and zero-width obfuscation) + NFKC VPI regex scan.
-     - **Gate 2:** Formal `(Confidentiality ∈ C0..C3, Integrity ∈ I0..I3)` 2D IFC lattice with monotonic `join(max C, min I)`, terminal pivot block below `I2_TRUSTED_APP`, and audited declassification tokens.
-     - **Gate 3:** `±jitterMarginPx` (`±12px`) sensitive bounding-box safety halo with explicit Hard Benign user-authorized control pass-through.
-     - **Gate 4:** Pre-actuation TOCTOU 64×64 patch-hash verification + `UiSettleDetector` (2-period blinking-caret suppressor).
-     - **Gate 5:** Dual-Channel Secret-Blind Credential Broker (RFC-6454 exact canonical origin matching, `password_text` role guard, anti-unmask halo protection, exact vault scrubbing) and strict signed monitor-topology bounds.
-   - **Crypto Ledger (`.cuatrace` v2):** RFC-8785 float-normalized SHA-256 hash chains + Merkle tree root + binary container (`CUAT\x00\x02` + zlib CAS blobs) + causal step divergence diff (`diff_traces`).
+   - **Gate 1 (UTS #51 RGI-Safe Unicode + Telemetry):** Exempts valid RGI flags (`🏴󠁧󠁢󠁳󠁣󠁴󠁿`), RGI ZWJ emoji (`👨‍👩‍👧‍👦`, `🏳️‍🌈`), balanced BiDi isolates (`RLI…PDI`), Persian/Hindi ZWNJ, and CJK fullwidth punctuation while stripping hidden tags/VS smuggling/unsafe BiDi overrides. (`VPI_PATTERNS` is English-literal telemetry — Gate 2 enforces boundaries.)
+   - **Gate 2 (Formal 2D `(C, I)` IFC Lattice):** Uses `(origin, surfaceId)` principals so UGC subtrees & URL `#fragments` on allowlisted domains (`github.com`) clamp to `I0_UNTRUSTED_WEB`; enforces `C3_SECRET` allowlists across all network-sink roles (`ROLE_NETWORK_SINK`, unknown roles default network-capable).
+   - **Gate 3 (`±12px` Halo & Cryptographic Consent TOCTOU):** Replaces bare zone-ID sets with one-shot SHA-256 `bindConsent` / `verifyBeforeActuate` tokens bound to `{zoneId, bboxHash, patchHash64, stepIndex, origin, action, nonce}`, input-frozen Verifiable Action Cards, and rubber-stamp approval fatigue detection (`evaluateApprovalFatigue`).
+   - **Gate 4 (Fail-Closed Tri-State TOCTOU):** `PASS / UNVERIFIED / FAIL`. Missing or `00000000` frame hashes never pass green — resolving to `UNVERIFIED -> CONFIRM` (or `BLOCK` under `strictUnverified: true`).
+   - **Gate 5 (Full-IR Scrubbing, 3-of-3 Secret Broker, Stack Z-Order & IDNA Guard):** Recursively scans & scrubs `text`, CoT `thought`, `targetLabel`, `keys[]`, and `rawInput`; requires 3-of-3 Channel B proof (`canonicalOrigin && isSecureField && pidVerified`); sorts overlapping windows by explicit `stackIndex`; rejects mixed-script IDNA homographs (`https://gіthub.com`) and missing-delimiter URLs (`https:github.com`).
+   - **Anti-Gaming Posture:** Any `BLOCK` floors `posture = 0`; bypassed gates cost `-20`, unverified gates cost `-15`.
+   - **Tamper-Evident Ledger (`.cuatrace` v2) & Compliance:** RFC-8785 JCS + Deterministic CBOR (`RFC 8949 §4.2`), salted commitments (`commitSaltedField`), GDPR Art. 17 tombstones (`appendTombstone`), and Tracekit Ed25519 offline verification (`deskseam checkpoint` / `deskseam verify`).
 3. **Plane 3 — Kernel-Isolated Desktop Guest (`sandbox/`):**
-   - Linux **Landlock LSM** (`ABI v1–v5`, syscalls `444/445/446`) via pure-stdlib `ctypes`
-   - Linux **seccomp-bpf** blocking `io_uring_setup`, `ptrace`, `userfaultfd`, `kexec_load`, `mount`, `bpf`, and `ioctl(..., TIOCSTI)`
-   - **DNS-Pinning Anti-Rebinding Egress Proxy** rejecting IPv4/IPv6 IMDS (`169.254.0.0/16`, `fd00:ec2::254`, `fe80::/10`), loopback, CGNAT (`100.64.0.0/10`), and RFC1918
-   - Host-safe additive `nftables` (`table inet deskseam_egress` scoped to `ds-*` — never calls `flush ruleset`) & hardened `Dockerfile.desktop` (per-session `xauth`, no `-ac`).
+   - Pure-stdlib `ctypes` Linux **Landlock LSM** (`ABI v1–v5`), **seccomp-bpf**, **DNS-pinning anti-rebinding proxy**, and additive host-safe `nftables`.
+
+---
+
+## Integrations & Extensions
+
+- **MCP Server (`deskseam-mcp`):** Zero-dependency stdio JSON-RPC 2.0 server (`js/bin/deskseam-mcp.js` and `python -m deskseam.mcp_server`) exposing 6 DeskSeam tools to Claude Code, Cursor, or LangGraph.
+- **Chrome MV3 Guard (`extensions/deskseam-chrome/`):** Loadable Chromium extension highlighting live DOM UGC taint subtrees, `#fragment` payloads, mixed-script IDNA hosts, and spoofed password inputs.
+- **Declarative Policy Packs (`policies/sovereign-default.json`):** Extensible JSON governance rules mapped to **CSA Agentic AICM**, **ISO/IEC 42001**, **SOC 2**, **GDPR**, and **EU AI Act (Reg. 2026/1744)** ([`docs/COMPLIANCE-MAPPING.md`](docs/COMPLIANCE-MAPPING.md)).
+
+---
+
+## What DeskSeam Does NOT Protect Against
+
+1. **Paraphrased or Non-English VPI Without Privileged Sinks:** `VPI_PATTERNS` and `SHELL_DANGER_RE` in Gate 1 are English-literal telemetry regexes. **Gate 2 (IFC tainting) is the security boundary**, not Gate 1 prose matching.
+2. **Same-Display X11 Keylogging:** Even with per-session `xauth`, X11 shares input across clients on one `DISPLAY`. Deploy sensitive workloads under **Wayland `libei` / RemoteDesktop** or dedicated per-agent VMs.
+3. **Landlock Abstract Unix Sockets:** Landlock ABI v1–v5 mediates filesystem paths, not abstract Unix sockets or SysV IPC unless isolated inside network/IPC namespaces.
+4. **Strings Shorter Than 6 Characters:** `exactVaultScrub` skips strings shorter than `MIN_VAULT_SCRUB_LENGTH = 6` to avoid redacting benign tokens.
+5. **Unverified Caller Scenes:** If `scene.toctou` or `scene.windows` are omitted or forged without CDP/OS compositor backing, Gate 4 resolves `UNVERIFIED` rather than trusting caller omissions; pair with `analyzePerceptionFusion` and OS compositor checks.
+6. **Self-Reported Conformance Boundaries:** The 24-case **DeskSeam Gate Conformance Suite** verifies deterministic regressions with **Wilson 95% CIs**, baselines, and `KNOWN_LIMITATIONS` (`KL-01`, `KL-02`), and is a deterministic unit conformance suite — not an open-ended OSWorld/RTC-Bench frontier adversarial benchmark.
 
 ---
 
 ## Quickstart
 
-### JavaScript / Node 22 CLI
+### JavaScript / Node 22 CLI & MCP
 ```bash
 node js/bin/deskseam.js secbench --format json
 node js/bin/deskseam.js coords --width 1280 --height 720 --factor 32
-node js/bin/deskseam.js grammar --dialect qwen3-norm-1000 --tainted
-node js/bin/deskseam.js sandbox --model ui-mate-27b --runtime firecracker --out ./out-bundle
+node js/bin/deskseam.js checkpoint trace.json --gen-key ./keys --out checkpoint.json
+node js/bin/deskseam.js verify trace.json --checkpoint checkpoint.json --pubkey ./keys/checkpoint.pub.pem
+node js/bin/deskseam-mcp.js
 ```
 
-### Python 3.10+ Package & RL Training Hook
+### Python 3.10+ Package & Offline Suites
 ```bash
 PYTHONPATH=python python3 -m deskseam secbench --format json
-PYTHONPATH=python python3 -m deskseam coords --width 1280 --height 720 --factor 32
-PYTHONPATH=python python3 -m deskseam sandbox-probe
-```
-
-### Run Verification Suites
-```bash
+PYTHONPATH=python python3 -m deskseam.mcp_server
 node --test js/test/*.test.js
 PYTHONPATH=python python3 -m unittest discover -s python/tests -v
 ```

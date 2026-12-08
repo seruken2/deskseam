@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deskseam"
-version = "0.2.0"
-description = "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, CUA-SecBench, .cuatrace v2, and GUI-G2 GRPO reward suite for open-weight Computer Use AI."
+version = "0.3.0"
+description = "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, MCP server, and GUI-G2 GRPO reward suite for open-weight Computer Use AI."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -17,6 +17,8 @@ keywords = [
   "grpo",
   "visual-prompt-injection",
   "information-flow-control",
+  "mcp",
+  "cbor",
   "landlock",
   "seccomp",
 ]
@@ -29,6 +31,7 @@ classifiers = [
   "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Typing :: Typed",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Security",
 ]
@@ -40,7 +43,11 @@ Documentation = "https://github.com/seruken2/deskseam/tree/main/docs"
 
 [project.scripts]
 deskseam = "deskseam.cli:main"
+deskseam-mcp = "deskseam.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["python"]
 include = ["deskseam*"]
+
+[tool.setuptools.package-data]
+deskseam = ["py.typed"]

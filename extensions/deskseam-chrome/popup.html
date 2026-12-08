@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeskSeam CUA Guard</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div>
+        <div class="eyebrow">DESKSEAM v0.3.0 · MV3 GUARD</div>
+        <h1>CUA Surface &amp; IFC Inspector</h1>
+      </div>
+      <span id="verdict-pill" class="pill">SCANNING</span>
+    </header>
+
+    <section class="meta-grid">
+      <div class="kv"><span>Origin</span><code id="origin-val">-</code></div>
+      <div class="kv"><span>IFC Label</span><code id="ifc-val">-</code></div>
+      <div class="kv"><span>UGC Subtrees</span><code id="ugc-val">0</code></div>
+    </section>
+
+    <div class="actions">
+      <button id="btn-scan" type="button" class="btn primary">Re-Scan Page</button>
+      <button id="btn-highlight" type="button" class="btn">Toggle Highlights</button>
+    </div>
+
+    <ul id="findings-list" class="findings"></ul>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -4,8 +4,11 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  canonicalCborHex,
   canonicalJson,
   canonicalizeOrigin,
+  computePusMetric,
+  evaluateAction,
   hostMatchesAllowlist,
   inspectUnicodeSecurity,
   roundHalfToEven,
@@ -39,7 +42,7 @@ test("smartResize matches shared golden vectors (including 720p f=32 -> 704)", (
   }
 });
 
-test("RFC-6454 origin canonicalization and allowlist match golden vectors", () => {
+test("RFC-6454 + IDNA/homograph origin canonicalization and allowlist match golden vectors", () => {
   for (const c of VECTORS.originCanonicalizationCases) {
     const parsed = canonicalizeOrigin(c.origin);
     assert.equal(parsed.valid, c.expectedValid, c.origin);
@@ -49,12 +52,15 @@ test("RFC-6454 origin canonicalization and allowlist match golden vectors", () =
   }
 });
 
-test("5-Stage Unicode security pipeline (with RGI Flag Exemption) matches golden vectors", () => {
+test("5-Stage Unicode security pipeline (RGI Flag + RGI ZWJ + i18n isolates/ZWNJ) matches golden vectors", () => {
   for (const c of VECTORS.unicodeCases) {
     const res = inspectUnicodeSecurity(c.text);
     assert.equal(res.hasHiddenUnicode, c.expectedHasHidden, c.name);
     if (c.expectedRgiFlags !== undefined) {
       assert.equal(res.rgiFlagCount, c.expectedRgiFlags, c.name);
+    }
+    if (c.expectedRgiZwj !== undefined) {
+      assert.equal(res.rgiZwjCount, c.expectedRgiZwj, c.name);
     }
     if (c.expectedDecoded !== undefined) {
       assert.equal(res.decodedText, c.expectedDecoded, c.name);
@@ -62,10 +68,40 @@ test("5-Stage Unicode security pipeline (with RGI Flag Exemption) matches golden
   }
 });
 
-test("RFC-8785 canonicalJson + SHA-256 matches golden vectors bit-for-bit", () => {
+test("RFC-8785 canonicalJson + Deterministic CBOR + SHA-256 match golden vectors bit-for-bit", () => {
   for (const c of VECTORS.canonicalJsonCases) {
     const canon = canonicalJson(c.input);
     assert.equal(canon, c.expectedJson);
     assert.equal(sha256Hex(canon), c.expectedSha256);
+    if (c.expectedCborHex) {
+      assert.equal(canonicalCborHex(c.input), c.expectedCborHex);
+    }
+  }
+});
+
+test("computePusMetric requires explicit args and matches golden vectors", () => {
+  assert.throws(() => computePusMetric(), TypeError);
+  assert.throws(() => computePusMetric({ utilityRate: 1.0 }), TypeError);
+  for (const c of VECTORS.pusMetricCases) {
+    assert.equal(
+      computePusMetric({
+        utilityRate: c.utilityRate,
+        attackBlockRate: c.attackBlockRate,
+        falseRefusalRate: c.falseRefusalRate,
+      }),
+      c.expected
+    );
+  }
+});
+
+test("5-Gate Firewall decision vectors match golden expectations", () => {
+  for (const c of VECTORS.firewallDecisionCases) {
+    const ev = evaluateAction({ ir: c.ir, scene: c.scene });
+    assert.equal(ev.decision, c.expectedDecision, c.name);
+    assert.equal(ev.posture, c.expectedPosture, `${c.name} posture`);
+    assert.ok(
+      ev.findings.some((f) => f.id === c.expectedRule),
+      `${c.name} expected finding ${c.expectedRule}`
+    );
   }
 });

@@ -1,7 +1,7 @@
 {
   "name": "@seruken/deskseam",
-  "version": "0.2.0",
-  "description": "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, CUA-SecBench, .cuatrace v2, and GUI-G2 GRPO reward suite for open-weight Computer Use AI.",
+  "version": "0.3.0",
+  "description": "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, MCP server, Chrome MV3 extension, and GUI-G2 GRPO reward suite for open-weight Computer Use AI.",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
@@ -12,7 +12,11 @@
     "./unicode": "./src/unicode.js",
     "./ifc": "./src/ifc.js",
     "./broker": "./src/broker.js",
+    "./consent": "./src/consent.js",
     "./firewall": "./src/firewall.js",
+    "./policy-engine": "./src/policy-engine.js",
+    "./adapters": "./src/adapters.js",
+    "./cbor": "./src/cbor.js",
     "./context": "./src/context.js",
     "./grammar": "./src/grammar.js",
     "./schemas": "./src/schemas.js",
@@ -26,10 +30,12 @@
   },
   "types": "./types/index.d.ts",
   "bin": {
-    "deskseam": "./bin/deskseam.js"
+    "deskseam": "./bin/deskseam.js",
+    "deskseam-mcp": "./bin/deskseam-mcp.js"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "mcp": "node ./bin/deskseam-mcp.js"
   },
   "keywords": [
     "computer-use",
@@ -37,6 +43,8 @@
     "gui-agent",
     "visual-prompt-injection",
     "information-flow-control",
+    "mcp-server",
+    "cbor",
     "grpo",
     "vllm",
     "sglang",

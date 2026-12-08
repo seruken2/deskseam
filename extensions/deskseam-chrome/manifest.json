@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "DeskSeam CUA Guard",
+  "version": "0.3.0",
+  "description": "Zero-telemetry live DOM inspector for Computer Use Agents: detects UGC taint zones, URL #fragment directives, mixed-script IDNA homographs, Unicode smuggling, and spoofed password inputs.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "DeskSeam CUA Guard Inspector"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

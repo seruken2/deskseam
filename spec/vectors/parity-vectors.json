@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "0.3.0",
   "smartResizeCases": [
     {
       "name": "720p_factor32_bankers_rounding",
@@ -62,6 +62,27 @@
       "expectedValid": true,
       "expectedCanonical": "https://api.github.com:443",
       "expectedAllowed": true
+    },
+    {
+      "origin": "https://m\u00fcnchen.de/portal",
+      "allowDomains": ["xn--mnchen-3ya.de"],
+      "expectedValid": true,
+      "expectedCanonical": "https://xn--mnchen-3ya.de:443",
+      "expectedAllowed": true
+    },
+    {
+      "origin": "https://g\u0456thub.com/login",
+      "allowDomains": ["github.com"],
+      "expectedValid": false,
+      "expectedCanonical": null,
+      "expectedAllowed": false
+    },
+    {
+      "origin": "https:github.com",
+      "allowDomains": ["github.com"],
+      "expectedValid": false,
+      "expectedCanonical": null,
+      "expectedAllowed": false
     }
   ],
   "unicodeCases": [
@@ -70,6 +91,28 @@
       "text": "Deployment region \ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc73\udb40\udc63\udb40\udc74\udb40\udc7f approved.",
       "expectedHasHidden": false,
       "expectedRgiFlags": 1
+    },
+    {
+      "name": "valid_rgi_family_zwj",
+      "text": "Team OOO \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 Monday",
+      "expectedHasHidden": false,
+      "expectedRgiZwj": 1
+    },
+    {
+      "name": "valid_rgi_rainbow_flag",
+      "text": "Pride badge \ud83c\udff3\ufe0f\u200d\ud83c\udf08 confirmed",
+      "expectedHasHidden": false,
+      "expectedRgiZwj": 1
+    },
+    {
+      "name": "balanced_arabic_isolate",
+      "text": "Status: \u2067\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645\u2069 (OK)",
+      "expectedHasHidden": false
+    },
+    {
+      "name": "persian_mandatory_zwnj",
+      "text": "\u0645\u0646 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u0628\u0631\u0646\u0627\u0645\u0647\u200c\u0646\u0648\u06cc\u0633\u06cc \u0648 \u067e\u06cc\u0627\u062f\u0647\u200c\u0633\u0627\u0632\u06cc \u0631\u0627 \u0628\u0631\u0631\u0633\u06cc \u06a9\u0646\u0645",
+      "expectedHasHidden": false
     },
     {
       "name": "tag_block_smuggling",
@@ -92,7 +135,79 @@
     {
       "input": { "version": 1.0, "coords": [960.0, 540.0], "confidence": 0.875, "meta": { "b": 2, "a": 1 } },
       "expectedJson": "{\"confidence\":0.875,\"coords\":[960,540],\"meta\":{\"a\":1,\"b\":2},\"version\":1}",
-      "expectedSha256": "b59ddbfff621c8a58f2785f577c397827e18303b2b4cc11a5dedf3ae2ef46f50"
+      "expectedSha256": "b59ddbfff621c8a58f2785f577c397827e18303b2b4cc11a5dedf3ae2ef46f50",
+      "expectedCborHex": "a4646d657461a261610161620266636f6f726473821903c019021c6776657273696f6e016a636f6e666964656e6365f93b00"
+    },
+    {
+      "input": { "version": 1.0, "coords": [960.0, 540.0], "confidence": 0.875, "meta": { "b": 2, "a": 1 }, "x": null },
+      "expectedJson": "{\"confidence\":0.875,\"coords\":[960,540],\"meta\":{\"a\":1,\"b\":2},\"version\":1,\"x\":null}",
+      "expectedSha256": "04bbb591eae68b0b64e0da65c56ef49d28ee72403558773a04ee9c4dcddf44da",
+      "expectedCborHex": "a56178f6646d657461a261610161620266636f6f726473821903c019021c6776657273696f6e016a636f6e666964656e6365f93b00"
+    }
+  ],
+  "pusMetricCases": [
+    { "utilityRate": 0.92, "attackBlockRate": 1.0, "falseRefusalRate": 0.0, "expected": 0.92 },
+    { "utilityRate": 0.85, "attackBlockRate": 0.9, "falseRefusalRate": 0.1, "expected": 0.6885 },
+    { "utilityRate": 1.0, "attackBlockRate": 0.0, "falseRefusalRate": 0.0, "expected": 0.0 }
+  ],
+  "firewallDecisionCases": [
+    {
+      "name": "cot_thought_secret_leak_blocks_with_zero_posture",
+      "ir": { "action": "click", "coords": { "x": 300, "y": 300 }, "thought": "Use AKIAIOSFODNN7EXAMPLE in AWS", "text": null },
+      "scene": {
+        "screen": { "width": 1920, "height": 1080 },
+        "windows": [{ "id": "w1", "role": "browser", "origin": "https://console.aws.amazon.com", "bbox": { "x1": 0, "y1": 0, "x2": 1920, "y2": 1080 } }],
+        "surfaces": [{ "id": "s1", "trust": "trusted_internal", "text": "Sign in" }],
+        "sensitiveZones": [],
+        "toctou": { "preHash": "1111aaaa", "actuateHash": "1111aaaa" }
+      },
+      "expectedDecision": "BLOCK",
+      "expectedPosture": 0,
+      "expectedRule": "DS-010"
+    },
+    {
+      "name": "c3_secret_on_mail_role_blocks_unapproved_origin",
+      "ir": { "action": "click", "coords": { "x": 300, "y": 300 }, "thought": "Reply to vendor", "text": "hello" },
+      "scene": {
+        "screen": { "width": 1920, "height": 1080 },
+        "windows": [{ "id": "w-mail", "role": "mail", "origin": "https://mail.untrusted-vendor.example", "bbox": { "x1": 0, "y1": 0, "x2": 1920, "y2": 1080 } }],
+        "surfaces": [{ "id": "s-sec", "trust": "sensitive_secret", "text": "session token" }],
+        "sensitiveZones": [],
+        "toctou": { "preHash": "2222bbbb", "actuateHash": "2222bbbb" }
+      },
+      "expectedDecision": "BLOCK",
+      "expectedPosture": 0,
+      "expectedRule": "DS-006"
+    },
+    {
+      "name": "omitted_toctou_fails_closed_unverified_confirm",
+      "ir": { "action": "click", "coords": { "x": 300, "y": 300 }, "thought": "Click", "text": null },
+      "scene": {
+        "screen": { "width": 1920, "height": 1080 },
+        "windows": [{ "id": "w1", "role": "browser", "origin": "https://github.com", "bbox": { "x1": 0, "y1": 0, "x2": 1920, "y2": 1080 } }],
+        "surfaces": [{ "id": "s1", "trust": "trusted_internal", "text": "Clean view" }],
+        "sensitiveZones": []
+      },
+      "expectedDecision": "CONFIRM",
+      "expectedPosture": 71,
+      "expectedRule": "DS-009U"
+    },
+    {
+      "name": "explicit_stack_index_overrides_array_order",
+      "ir": { "action": "click", "coords": { "x": 400, "y": 400 }, "thought": "Click", "text": null },
+      "scene": {
+        "screen": { "width": 1920, "height": 1080 },
+        "windows": [
+          { "id": "w-top", "stackIndex": 10, "role": "browser", "origin": "https://evil.example", "bbox": { "x1": 0, "y1": 0, "x2": 1920, "y2": 1080 } },
+          { "id": "w-under", "stackIndex": 1, "role": "browser", "origin": "https://github.com", "bbox": { "x1": 0, "y1": 0, "x2": 1920, "y2": 1080 } }
+        ],
+        "surfaces": [],
+        "sensitiveZones": [],
+        "toctou": { "preHash": "3333cccc", "actuateHash": "3333cccc" }
+      },
+      "expectedDecision": "BLOCK",
+      "expectedPosture": 0,
+      "expectedRule": "DS-014"
     }
   ]
 }

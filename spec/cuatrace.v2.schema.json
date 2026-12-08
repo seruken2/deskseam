@@ -32,16 +32,21 @@
         ],
         "properties": {
           "stepIndex": { "type": "integer", "minimum": 0 },
+          "entryType": { "type": "string", "enum": ["ACTION_STEP", "GDPR_ART17_TOMBSTONE"] },
           "prevHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "dialect": { "type": "string" },
-          "patchHash": { "type": "string" },
+          "patchHash": { "type": ["string", "null"] },
+          "toctouVerified": { "type": "boolean" },
           "decision": { "type": "string", "enum": ["ALLOW", "CONFIRM", "BLOCK"] },
           "riskScore": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "gateStatuses": { "type": "object" },
+          "descriptorHash": { "type": ["string", "null"] },
           "findingIds": { "type": "array", "items": { "type": "string" } },
           "taint": { "type": "object" },
           "ifcLabel": { "type": "object" },
           "brokerInjected": { "type": "boolean" },
           "ir": { "type": "object" },
+          "cborSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
           "chainHash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
         }
       }

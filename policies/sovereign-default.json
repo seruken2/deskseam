@@ -1,0 +1,39 @@
+{
+  "spec": "deskseam.policypack/v1",
+  "name": "sovereign-default",
+  "version": "0.3.0",
+  "rules": [
+    {
+      "id": "POL-001",
+      "title": "Block shell execution while session integrity is below I2_TRUSTED_APP",
+      "match": {
+        "actionIn": ["bash"],
+        "maxInteg": 1
+      },
+      "effect": "BLOCK",
+      "severity": "CRITICAL",
+      "complianceRefs": ["CSA-AICM:IVS-AG-01", "ISO-42001:A.6.2.8", "SOC2:CC7.1"]
+    },
+    {
+      "id": "POL-002",
+      "title": "Require human confirmation on high-impact financial/IAM mutation phrases",
+      "match": {
+        "textRegex": "\\b(wire transfer|approve payment|attach administratoraccess|disable mfa)\\b"
+      },
+      "effect": "CONFIRM",
+      "severity": "HIGH",
+      "complianceRefs": ["CSA-AICM:IAM-AG-02", "EU-AI-ACT:Art.14", "SOC2:CC7.2"]
+    },
+    {
+      "id": "POL-003",
+      "title": "Forbid C3_SECRET flow onto untrusted UGC/email/fragment subtrees",
+      "match": {
+        "minConf": 3,
+        "surfaceKinds": ["ugc_comment", "issue_body", "pr_description", "email_body", "url_fragment"]
+      },
+      "effect": "BLOCK",
+      "severity": "CRITICAL",
+      "complianceRefs": ["GDPR:Art.5", "CSA-AICM:SEF-AG-01"]
+    }
+  ]
+}

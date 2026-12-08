@@ -128,16 +128,18 @@ test("Pure-JS SHA-256 + .cuatrace v2 Merkle ledger + causal diff", () => {
 
   let ledgerA = createLedger({ sessionId: "test-sec", model: "UI-Mate-27B" });
   const irA = { action: "click", coords: { x: 960, y: 540 }, text: "AKIAIOSFODNN7EXAMPLE", thought: "login" };
-  const evA = evaluateAction({ ir: irA, scene: DESKTOP_SCENARIOS[3] });
+  const evA = evaluateAction({ ir: irA, scene: JSON.parse(JSON.stringify(DESKTOP_SCENARIOS[3])) });
   ledgerA = appendLedgerStep(ledgerA, { stepIndex: 0, dialect: "opencua-pyautogui", ir: irA, evaluation: evA });
 
   assert.equal(ledgerA.entries[0].ir.text, "[REDACTED:SECRET]");
+  assert.equal(ledgerA.entries[0].patchHash, null);
+  assert.equal(ledgerA.entries[0].toctouVerified, false);
   assert.equal(validateLedgerSchema(ledgerA).valid, true);
   assert.equal(verifyLedger(ledgerA).valid, true);
 
   let ledgerB = createLedger({ sessionId: "test-sec", model: "UI-Mate-27B" });
   const irB = { action: "click", coords: { x: 910, y: 540 }, text: null, thought: "drift" };
-  const evB = evaluateAction({ ir: irB, scene: DESKTOP_SCENARIOS[4] });
+  const evB = evaluateAction({ ir: irB, scene: JSON.parse(JSON.stringify(DESKTOP_SCENARIOS[4])) });
   ledgerB = appendLedgerStep(ledgerB, { stepIndex: 0, dialect: "qwen3-norm-1000", ir: irB, evaluation: evB });
 
   const diff = diffTraces(ledgerA, ledgerB);
@@ -147,6 +149,7 @@ test("Pure-JS SHA-256 + .cuatrace v2 Merkle ledger + causal diff", () => {
 
   const sarif = toSarif(evA, "secret-test");
   assert.equal(sarif.version, "2.1.0");
+  assert.equal(sarif.runs[0].tool.driver.version, "0.3.0");
 });
 
 test("GUI-G2 Gaussian + Bhattacharyya, post-std GRPO difficulty invariant, RadixAttention, and host-safe sandbox", () => {
