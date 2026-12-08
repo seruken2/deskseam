@@ -5,10 +5,11 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { CUA_SECBENCH_CASES, KNOWN_LIMITATIONS, runSecBench } from "../src/index.js";
 
-const BENCH_JSON = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../benchmarks/cua-secbench/cases.json"
-);
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = fs.existsSync(path.resolve(TEST_DIR, "../benchmarks/cua-secbench/cases.json"))
+  ? path.resolve(TEST_DIR, "..")
+  : path.resolve(TEST_DIR, "../..");
+const BENCH_JSON = path.join(ROOT, "benchmarks/cua-secbench/cases.json");
 
 test("Embedded 24 conformance cases match benchmarks/cua-secbench/cases.json", () => {
   const disk = JSON.parse(fs.readFileSync(BENCH_JSON, "utf8"));

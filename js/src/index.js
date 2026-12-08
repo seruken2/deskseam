@@ -19,6 +19,7 @@ export {
   computeCoordinateDrift,
   fromCanonicalCoords,
   generateFiducialCalibrationPlan,
+  scaleSceneToResolution,
   toCanonicalCoords,
 } from "./coords.js";
 export {
@@ -98,7 +99,7 @@ export {
   validateLedgerSchema,
   validatePolicy,
 } from "./schemas.js";
-export { SUPPORTED_DIALECTS, emitDialect, parseDialect } from "./dialects.js";
+export { SUPPORTED_DIALECTS, emitDialect, normalizeStructuredActionIr, parseDialect } from "./dialects.js";
 export {
   computeBhattacharyyaCoverageReward,
   computeGaussianPointReward,

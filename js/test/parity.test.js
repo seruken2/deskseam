@@ -16,10 +16,11 @@ import {
   smartResize,
 } from "../src/index.js";
 
-const VECTORS_PATH = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../spec/vectors/parity-vectors.json"
-);
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = fs.existsSync(path.resolve(TEST_DIR, "../spec/vectors/parity-vectors.json"))
+  ? path.resolve(TEST_DIR, "..")
+  : path.resolve(TEST_DIR, "../..");
+const VECTORS_PATH = path.join(ROOT, "spec/vectors/parity-vectors.json");
 const VECTORS = JSON.parse(fs.readFileSync(VECTORS_PATH, "utf8"));
 
 test("IEEE-754 roundHalfToEven matches shared golden vectors", () => {

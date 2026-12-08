@@ -1,25 +1,31 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://seruken.io/schemas/deskseam/action-ir.v1.schema.json",
-  "title": "DeskSeam Action IR v1",
+  "title": "DeskSeam Action IR v1.0",
+  "description": "Canonical Action IR contract. Note: Policy authority always comes from trusted host/runtime configuration; any model-supplied policy block is stripped and ignored.",
   "type": "object",
   "additionalProperties": true,
   "required": ["version", "rawDialect", "action"],
   "properties": {
     "version": {
       "type": "string",
-      "const": "deskseam.ir/v1"
+      "enum": ["deskseam.ir/v1", "1.0"]
     },
     "rawDialect": {
       "type": "string",
       "enum": [
+        "action-ir-v1",
         "ui-tars-1.5",
         "ui-tars-1.0",
         "opencua-pyautogui",
         "qwen3-norm-1000",
         "qwen25-smart-px",
         "holo-norm-01",
-        "agent-s"
+        "agent-s",
+        "openai-cua",
+        "anthropic-cua",
+        "gemini-cua",
+        "mcp-desktop"
       ]
     },
     "thought": {
@@ -41,6 +47,29 @@
         "not_found",
         "finished"
       ]
+    },
+    "target": {
+      "type": ["object", "null"],
+      "properties": {
+        "application": { "type": ["string", "null"] },
+        "element": { "type": ["string", "null"] },
+        "coordinates": {
+          "type": ["array", "object", "null"]
+        }
+      }
+    },
+    "preconditions": {
+      "type": ["object", "null"],
+      "properties": {
+        "origin": { "type": ["string", "null"] },
+        "observation_id": { "type": ["string", "null"] }
+      }
+    },
+    "verification": {
+      "type": ["object", "null"],
+      "properties": {
+        "expected_state": { "type": ["string", "null"] }
+      }
     },
     "coords": {
       "type": ["object", "null"],

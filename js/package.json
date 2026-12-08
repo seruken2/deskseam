@@ -1,7 +1,7 @@
 {
   "name": "@seruken/deskseam",
-  "version": "0.3.0",
-  "description": "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, MCP server, Chrome MV3 extension, and GUI-G2 GRPO reward suite for open-weight Computer Use AI.",
+  "version": "0.4.0",
+  "description": "Deterministic host control plane, P0 Playwright & Linux X11 drivers, 18-tool Computer Use MCP server, Action IR v1.0, 2D IFC firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, Chrome MV3 guard, and GUI-G2 GRPO reward suite.",
   "type": "module",
   "main": "./src/index.js",
   "exports": {

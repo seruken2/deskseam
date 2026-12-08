@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -19,13 +18,19 @@ import {
   emitProviderAction,
   evaluateAction,
   evaluateApprovalFatigue,
+  normalizeStructuredActionIr,
   parseProviderAction,
+  scaleSceneToResolution,
   verifyBeforeActuate,
   verifyFieldReveal,
   verifyLedger,
 } from "../src/index.js";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const TEST_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = fs.existsSync(path.resolve(TEST_DIR, "../python/deskseam"))
+  ? path.resolve(TEST_DIR, "..")
+  : path.resolve(TEST_DIR, "../..");
+const BIN_DIR = fs.existsSync(path.join(ROOT, "js/bin")) ? path.join(ROOT, "js/bin") : path.join(ROOT, "bin");
 
 test("Consent TOCTOU guard blocks shifted dialog bbox & consumed replay", () => {
   const origBbox = { x1: 1020, y1: 610, x2: 1180, y2: 668 };
@@ -159,14 +164,14 @@ test("Offline Ed25519 checkpoint signing & verification + Python CLI cross-verif
 
     const signRun = spawnSync(
       "node",
-      [path.join(ROOT, "js/bin/deskseam.js"), "checkpoint", tracePath, "--gen-key", tmpDir, "--out", cpPath],
+      [path.join(BIN_DIR, "deskseam.js"), "checkpoint", tracePath, "--gen-key", tmpDir, "--out", cpPath],
       { encoding: "utf8" }
     );
     assert.equal(signRun.status, 0, signRun.stderr);
 
     const jsVer = spawnSync(
       "node",
-      [path.join(ROOT, "js/bin/deskseam.js"), "verify", tracePath, "--checkpoint", cpPath, "--pubkey", path.join(tmpDir, "checkpoint.pub.pem")],
+      [path.join(BIN_DIR, "deskseam.js"), "verify", tracePath, "--checkpoint", cpPath, "--pubkey", path.join(tmpDir, "checkpoint.pub.pem")],
       { encoding: "utf8" }
     );
     assert.equal(jsVer.status, 0, jsVer.stderr);
@@ -189,32 +194,82 @@ test("Offline Ed25519 checkpoint signing & verification + Python CLI cross-verif
   assert.ok(manifest.permissions.includes("activeTab"));
 });
 
-test("MCP JSON-RPC 2.0 stdio server round-trip (Node & Python)", () => {
+test("Resolution scaling (scaleSceneToResolution) & structured Action IR v1.0 policy stripping", () => {
+  const baseScene = JSON.parse(JSON.stringify(DESKTOP_SCENARIOS[0]));
+  const origW = baseScene.screen.width;
+  const origH = baseScene.screen.height;
+  const origWinX2 = baseScene.windows[0].bbox.x2;
+  const origWinY2 = baseScene.windows[0].bbox.y2;
+  const scaled720 = scaleSceneToResolution(baseScene, { width: 1280, height: 720 });
+  const scaled1440 = scaleSceneToResolution(baseScene, { width: 2560, height: 1440 });
+  assert.deepEqual(scaled720.screen, { width: 1280, height: 720 });
+  assert.deepEqual(scaled1440.screen, { width: 2560, height: 1440 });
+  assert.equal(scaled720.windows[0].bbox.x2, Math.round(origWinX2 * (1280 / origW)));
+  assert.equal(scaled1440.windows[0].bbox.y2, Math.round(origWinY2 * (1440 / origH)));
+
+  const ir = normalizeStructuredActionIr(
+    {
+      version: "1.0",
+      action: "click",
+      target: { application: "Chromium", element: "submit", coordinates: [824, 412] },
+      preconditions: { origin: "https://github.com", observation_id: "obs-104" },
+      policy: { approval_required: false, allow_network_egress: true },
+      verification: { expected_state: "text:Confirmed" },
+    },
+    { screen: { width: 1920, height: 1080 } }
+  );
+  assert.equal(ir.version, "1.0");
+  assert.equal(ir.policy, undefined);
+  assert.deepEqual(ir.coords, { x: 824, y: 412 });
+  assert.ok(ir.warnings.some((w) => w.includes("Stripped model-supplied policy block")));
+});
+
+test("MCP JSON-RPC 2.0 stdio server 18-tool round-trip (Node & Python)", () => {
   const reqs = [
     JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
     JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
     JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "deskseam_run_conformance", arguments: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "desktop_capabilities", arguments: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "desktop_list_apps", arguments: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "desktop_observe", arguments: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "desktop_get_elements", arguments: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "desktop_click", arguments: { element: "btn-submit" } } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "desktop_request_approval", arguments: { zoneId: "btn-delete" } } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "desktop_verify", arguments: { expected_state: "btn-submit" } } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 11, method: "tools/call", params: { name: "desktop_get_trace", arguments: {} } }),
+    JSON.stringify({ jsonrpc: "2.0", id: 12, method: "tools/call", params: { name: "desktop_stop", arguments: {} } }),
   ].join("\n") + "\n";
 
-  const nodeMcp = spawnSync("node", [path.join(ROOT, "js/bin/deskseam-mcp.js")], {
+  const nodeMcp = spawnSync("node", [path.join(BIN_DIR, "deskseam-mcp.js")], {
     input: reqs,
     encoding: "utf8",
   });
   assert.equal(nodeMcp.status, 0, nodeMcp.stderr);
   const nodeLines = nodeMcp.stdout.trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(nodeLines[0].result.serverInfo.name, "deskseam-mcp");
-  assert.equal(nodeLines[1].result.tools.length, 6);
+  assert.equal(nodeLines[0].result.serverInfo.version, "0.4.0");
+  assert.equal(nodeLines[1].result.tools.length, 18);
   assert.equal(nodeLines[2].result.structuredContent.totalCases, 24);
   assert.equal(nodeLines[2].result.structuredContent.passedCases, 24);
+  assert.equal(nodeLines[7].result.structuredContent.decision, "ALLOW");
+  assert.equal(nodeLines[8].result.structuredContent.approved, true);
+  assert.equal(nodeLines[9].result.structuredContent.verified, true);
+  assert.equal(nodeLines[10].result.structuredContent.verification.valid, true);
+  assert.equal(nodeLines[11].result.structuredContent.stopped, true);
 
-  const pyMcp = spawnSync("python3", ["-m", "deskseam.mcp_server"], {
+  const pyMcp = spawnSync("python3", ["-m", "deskseam.mcp_server", "--driver", "virtual"], {
     input: reqs,
     env: { ...process.env, PYTHONPATH: path.join(ROOT, "python") },
     encoding: "utf8",
   });
   assert.equal(pyMcp.status, 0, pyMcp.stderr);
   const pyLines = pyMcp.stdout.trim().split("\n").map((l) => JSON.parse(l));
-  assert.equal(pyLines[1].result.tools.length, 6);
+  assert.equal(pyLines[0].result.serverInfo.version, "0.4.0");
+  assert.equal(pyLines[1].result.tools.length, 18);
   assert.equal(pyLines[2].result.structuredContent.passedCases, 24);
+  assert.equal(pyLines[7].result.structuredContent.decision, "ALLOW");
+  assert.equal(pyLines[8].result.structuredContent.approved, true);
+  assert.equal(pyLines[10].result.structuredContent.verification.valid, true);
+  assert.equal(pyLines[11].result.structuredContent.stopped, true);
 });

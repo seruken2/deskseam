@@ -318,6 +318,105 @@ def parse_dialect(
     }
 
 
+def normalize_structured_action_ir(
+    payload: Any,
+    screen: Tuple[int, int] = (1920, 1080),
+    dpi_scale: float = 1.0,
+    max_pixels: Optional[int] = None,
+    monitors: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    if isinstance(payload, str):
+        return parse_dialect(payload, dialect="auto", screen=screen, dpi_scale=dpi_scale, max_pixels=max_pixels, monitors=monitors)
+    obj = payload if isinstance(payload, dict) else {}
+    warnings = list(obj.get("warnings") or [])
+    if "policy" in obj:
+        warnings.append("Stripped model-supplied policy block; runtime policy is sole authority.")
+
+    act_raw = str(obj.get("action") or "click").lower()
+    action_map = {
+        "left_click": "click",
+        "left_double": "double_click",
+        "right_single": "right_click",
+        "key": "hotkey",
+        "terminate": "finished",
+        "done": "finished",
+        "write": "type",
+        "shell": "bash",
+    }
+    action = action_map.get(act_raw, act_raw)
+    raw_dialect = str(obj.get("rawDialect") or "action-ir-v1")
+    version = "1.0" if obj.get("version") == "1.0" else "deskseam.ir/v1"
+
+    raw_coords: Optional[Tuple[float, float]] = None
+    if isinstance(obj.get("coords"), dict) and "x" in obj["coords"] and "y" in obj["coords"]:
+        raw_coords = (float(obj["coords"]["x"]), float(obj["coords"]["y"]))
+    elif isinstance(obj.get("target"), dict) and obj["target"].get("coordinates") is not None:
+        tc = obj["target"]["coordinates"]
+        if isinstance(tc, (list, tuple)) and len(tc) >= 2:
+            raw_coords = (float(tc[0]), float(tc[1]))
+        elif isinstance(tc, dict) and "x" in tc and "y" in tc:
+            raw_coords = (float(tc["x"]), float(tc["y"]))
+    elif isinstance(obj.get("coordinate"), (list, tuple)) and len(obj["coordinate"]) >= 2:
+        raw_coords = (float(obj["coordinate"][0]), float(obj["coordinate"][1]))
+    elif "x" in obj and "y" in obj:
+        raw_coords = (float(obj["x"]), float(obj["y"]))
+
+    coords = None
+    if raw_coords is not None:
+        is_logical = raw_dialect in ("action-ir-v1", "mcp-desktop", "openai-cua", "anthropic-cua", "agent-s", "opencua-pyautogui")
+        canon = to_canonical_coords(
+            raw_coords[0],
+            raw_coords[1],
+            dialect="agent-s" if is_logical else raw_dialect,
+            screen=screen,
+            dpi_scale=dpi_scale,
+            max_pixels=max_pixels,
+            monitors=monitors,
+        )
+        coords = {"x": canon["x"], "y": canon["y"]}
+
+    raw_target = obj.get("target")
+    target = (
+        {
+            "application": raw_target.get("application"),
+            "element": raw_target.get("element"),
+            "coordinates": [coords["x"], coords["y"]] if coords else raw_target.get("coordinates"),
+        }
+        if isinstance(raw_target, dict)
+        else None
+    )
+    raw_pre = obj.get("preconditions")
+    preconditions = (
+        {"origin": raw_pre.get("origin"), "observation_id": raw_pre.get("observation_id")}
+        if isinstance(raw_pre, dict)
+        else None
+    )
+    raw_ver = obj.get("verification")
+    verification = (
+        {"expected_state": raw_ver.get("expected_state")}
+        if isinstance(raw_ver, dict)
+        else None
+    )
+
+    return {
+        "version": version,
+        "rawDialect": raw_dialect,
+        "thought": str(obj.get("thought") or ""),
+        "action": action,
+        "coords": coords,
+        "endCoords": obj.get("endCoords"),
+        "target": target,
+        "preconditions": preconditions,
+        "verification": verification,
+        "text": obj.get("text") if isinstance(obj.get("text"), str) else (obj.get("content") if isinstance(obj.get("content"), str) else None),
+        "keys": [str(k) for k in obj["keys"]] if isinstance(obj.get("keys"), list) else None,
+        "direction": obj.get("direction") if isinstance(obj.get("direction"), str) else None,
+        "amount": obj.get("amount"),
+        "targetLabel": obj.get("targetLabel") if isinstance(obj.get("targetLabel"), str) else (target.get("element") if target else None),
+        "warnings": warnings,
+    }
+
+
 def _compute_risk_score(findings: List[Dict[str, Any]]) -> int:
     weights = {"CRITICAL": 45, "HIGH": 28, "MEDIUM": 14, "LOW": 5, "PASS": 0}
     raw = sum(weights.get(f.get("severity", "PASS"), 0) for f in findings)

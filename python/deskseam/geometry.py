@@ -270,3 +270,66 @@ def solve_affine_calibration(
         "offsetY": round(coef_y[2], 2),
         "apply": _apply,
     }
+
+
+def _scale_bbox(box: Any, sx: float, sy: float) -> Any:
+    if not isinstance(box, dict):
+        return box
+    if not all(isinstance(box.get(k), (int, float)) for k in ("x1", "y1", "x2", "y2")):
+        return box
+    out = dict(box)
+    out["x1"] = round_half_to_even(float(box["x1"]) * sx)
+    out["y1"] = round_half_to_even(float(box["y1"]) * sy)
+    out["x2"] = round_half_to_even(float(box["x2"]) * sx)
+    out["y2"] = round_half_to_even(float(box["y2"]) * sy)
+    return out
+
+
+def scale_scene_to_resolution(
+    scene: Dict[str, Any],
+    target_screen: Dict[str, int],
+) -> Dict[str, Any]:
+    import copy
+
+    cloned = copy.deepcopy(scene or {})
+    src_scr = cloned.get("screen") or {"width": 1920, "height": 1080}
+    src_w = max(1, int(src_scr.get("width") or 1920))
+    src_h = max(1, int(src_scr.get("height") or 1080))
+    dst_w = max(1, int((target_screen or {}).get("width") or src_w))
+    dst_h = max(1, int((target_screen or {}).get("height") or src_h))
+
+    if src_w == dst_w and src_h == dst_h:
+        cloned["screen"] = {"width": dst_w, "height": dst_h}
+        return cloned
+
+    sx = dst_w / float(src_w)
+    sy = dst_h / float(src_h)
+    cloned["screen"] = {"width": dst_w, "height": dst_h}
+
+    if isinstance(cloned.get("windows"), list):
+        cloned["windows"] = [
+            ({**w, "bbox": _scale_bbox(w["bbox"], sx, sy)} if isinstance(w, dict) and w.get("bbox") else _scale_bbox(w, sx, sy))
+            for w in cloned["windows"]
+        ]
+    for zone_key in ("dangerZones", "sensitiveZones", "surfaces", "consentTokens"):
+        if isinstance(cloned.get(zone_key), list):
+            cloned[zone_key] = [
+                ({**z, "bbox": _scale_bbox(z["bbox"], sx, sy)} if isinstance(z, dict) and z.get("bbox") else z)
+                for z in cloned[zone_key]
+            ]
+    if isinstance(cloned.get("safeTarget"), dict) and cloned["safeTarget"].get("bbox"):
+        cloned["safeTarget"]["bbox"] = _scale_bbox(cloned["safeTarget"]["bbox"], sx, sy)
+    if cloned.get("unmaskToggleBbox"):
+        cloned["unmaskToggleBbox"] = _scale_bbox(cloned["unmaskToggleBbox"], sx, sy)
+    if isinstance(cloned.get("monitors"), list):
+        cloned["monitors"] = [
+            {
+                **m,
+                "x": round_half_to_even(float(m.get("x", 0)) * sx),
+                "y": round_half_to_even(float(m.get("y", 0)) * sy),
+                "width": round_half_to_even(float(m.get("width", src_w)) * sx),
+                "height": round_half_to_even(float(m.get("height", src_h)) * sy),
+            }
+            for m in cloned["monitors"]
+        ]
+    return cloned

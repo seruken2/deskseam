@@ -30,12 +30,15 @@ export interface SmartResizeResult {
 }
 
 export interface ActionIr {
-  version: "deskseam.ir/v1";
+  version: "deskseam.ir/v1" | "1.0";
   rawDialect: string;
   thought: string;
   action: string;
   coords: Point2D | null;
   endCoords?: Point2D | null;
+  target?: { application?: string | null; element?: string | null; coordinates?: number[] | Point2D | null } | null;
+  preconditions?: { origin?: string | null; observation_id?: string | null } | null;
+  verification?: { expected_state?: string | null } | null;
   text: string | null;
   keys?: string[] | null;
   direction?: string | null;
@@ -158,6 +161,7 @@ export function toCanonicalCoords(opts: Record<string, unknown>): Record<string,
 export function fromCanonicalCoords(opts: Record<string, unknown>): Record<string, unknown>;
 export function computeCoordinateDrift(opts: Record<string, unknown>): Record<string, unknown>;
 export function generateFiducialCalibrationPlan(opts?: Record<string, unknown>): Record<string, unknown>;
+export function scaleSceneToResolution(scene: Record<string, unknown>, targetScreen?: { width: number; height: number }): Record<string, unknown>;
 
 export function findRgiFlagSpans(text?: string): Array<{ start: number; end: number; seq: string }>;
 export function findRgiZwjSpans(text?: string): Array<{ start: number; end: number; seq: string; zwjCount: number }>;
@@ -209,6 +213,7 @@ export function validateLedgerSchema(ledger: unknown): { valid: boolean; errors:
 
 export const SUPPORTED_DIALECTS: Array<{ id: string; label: string; factor: number }>;
 export function parseDialect(rawText: string, opts?: Record<string, unknown>): ActionIr;
+export function normalizeStructuredActionIr(payload: unknown, opts?: Record<string, unknown>): ActionIr;
 export function emitDialect(ir: ActionIr, targetDialect?: string, opts?: Record<string, unknown>): string;
 
 export function computeGaussianPointReward(opts?: Record<string, unknown>): Record<string, number>;

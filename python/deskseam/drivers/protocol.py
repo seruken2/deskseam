@@ -12,6 +12,11 @@ class DriverCapability:
     supports_wayland_eis: bool
     supports_clipboard_preserve: bool
     monitors: List[Dict[str, Any]]
+    driver_type: str = "virtual"
+    supports_semantic_dom: bool = False
+    supports_ax_tree: bool = False
+    supports_screenshot: bool = True
+    supports_hybrid_execution: bool = False
 
 
 class DriverBackend(Protocol):

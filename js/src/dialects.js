@@ -250,6 +250,102 @@ export function parseDialect(
   };
 }
 
+export function normalizeStructuredActionIr(
+  payload,
+  { screen = { width: 1920, height: 1080 }, dpiScale = 1, maxPixels, monitors = null } = {}
+) {
+  if (typeof payload === "string") {
+    return parseDialect(payload, { dialect: "auto", screen, dpiScale, maxPixels, monitors });
+  }
+  const obj = payload && typeof payload === "object" ? payload : {};
+  const warnings = Array.isArray(obj.warnings) ? [...obj.warnings] : [];
+  if (obj.policy !== undefined) {
+    warnings.push("Stripped model-supplied policy block; runtime policy is sole authority.");
+  }
+
+  const action = mapQwenActionName(obj.action || "click");
+  const rawDialect = obj.rawDialect || "action-ir-v1";
+  const version = obj.version === "1.0" ? "1.0" : "deskseam.ir/v1";
+
+  let rawCoords = null;
+  if (obj.coords && typeof obj.coords.x === "number" && typeof obj.coords.y === "number") {
+    rawCoords = { x: Number(obj.coords.x), y: Number(obj.coords.y) };
+  } else if (obj.target?.coordinates) {
+    const tc = obj.target.coordinates;
+    if (Array.isArray(tc) && tc.length >= 2) {
+      rawCoords = { x: Number(tc[0]), y: Number(tc[1]) };
+    } else if (typeof tc.x === "number" && typeof tc.y === "number") {
+      rawCoords = { x: Number(tc.x), y: Number(tc.y) };
+    }
+  } else if (Array.isArray(obj.coordinate) && obj.coordinate.length >= 2) {
+    rawCoords = { x: Number(obj.coordinate[0]), y: Number(obj.coordinate[1]) };
+  } else if (typeof obj.x === "number" && typeof obj.y === "number") {
+    rawCoords = { x: Number(obj.x), y: Number(obj.y) };
+  }
+
+  let coords = null;
+  let coordAudit = null;
+  if (rawCoords) {
+    const isLogical =
+      rawDialect === "action-ir-v1" ||
+      rawDialect === "mcp-desktop" ||
+      rawDialect === "openai-cua" ||
+      rawDialect === "anthropic-cua" ||
+      rawDialect === "agent-s" ||
+      rawDialect === "opencua-pyautogui";
+    const canon = toCanonicalCoords({
+      x: rawCoords.x,
+      y: rawCoords.y,
+      dialect: isLogical ? "agent-s" : rawDialect,
+      screen,
+      dpiScale,
+      maxPixels,
+      monitors,
+    });
+    coords = { x: canon.x, y: canon.y };
+    coordAudit = canon;
+  }
+
+  const target = obj.target && typeof obj.target === "object"
+    ? {
+        application: obj.target.application ?? null,
+        element: obj.target.element ?? null,
+        coordinates: coords ? [coords.x, coords.y] : obj.target.coordinates ?? null,
+      }
+    : null;
+  const preconditions = obj.preconditions && typeof obj.preconditions === "object"
+    ? {
+        origin: obj.preconditions.origin ?? null,
+        observation_id: obj.preconditions.observation_id ?? null,
+      }
+    : null;
+  const verification = obj.verification && typeof obj.verification === "object"
+    ? {
+        expected_state: obj.verification.expected_state ?? null,
+      }
+    : null;
+
+  return {
+    version,
+    rawDialect,
+    thought: typeof obj.thought === "string" ? obj.thought : "",
+    action,
+    coords,
+    endCoords: obj.endCoords ?? null,
+    target,
+    preconditions,
+    verification,
+    text: typeof obj.text === "string" ? obj.text : typeof obj.content === "string" ? obj.content : null,
+    keys: Array.isArray(obj.keys) ? obj.keys.map(String) : null,
+    direction: typeof obj.direction === "string" ? obj.direction : null,
+    amount: typeof obj.amount === "number" ? obj.amount : null,
+    targetLabel: typeof obj.targetLabel === "string" ? obj.targetLabel : (target?.element ?? null),
+    rawCoords,
+    coordAudit,
+    warnings,
+  };
+}
+
 function hasNonAscii(str) {
   return /[^\x20-\x7E\r\n\t]/.test(String(str || ""));
 }

@@ -20,6 +20,7 @@ export const ACTION_IR_SCHEMA = {
     "finished",
   ],
   allowedDialects: [
+    "action-ir-v1",
     "ui-tars-1.5",
     "ui-tars-1.0",
     "opencua-pyautogui",
@@ -27,6 +28,10 @@ export const ACTION_IR_SCHEMA = {
     "qwen25-smart-px",
     "holo-norm-01",
     "agent-s",
+    "openai-cua",
+    "anthropic-cua",
+    "gemini-cua",
+    "mcp-desktop",
   ],
 };
 
@@ -50,8 +55,8 @@ export function validateActionIr(ir) {
   for (const key of ACTION_IR_SCHEMA.required) {
     if (ir[key] === undefined) errors.push(`Missing required field: ${key}`);
   }
-  if (ir.version !== undefined && ir.version !== "deskseam.ir/v1") {
-    errors.push(`version must equal "deskseam.ir/v1", got "${ir.version}"`);
+  if (ir.version !== undefined && ir.version !== "deskseam.ir/v1" && ir.version !== "1.0") {
+    errors.push(`version must equal "deskseam.ir/v1" or "1.0", got "${ir.version}"`);
   }
   if (ir.rawDialect !== undefined && !ACTION_IR_SCHEMA.allowedDialects.includes(ir.rawDialect)) {
     errors.push(`Invalid rawDialect "${ir.rawDialect}"`);

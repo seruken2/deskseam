@@ -89,6 +89,35 @@ class EcosystemsPythonTests(unittest.TestCase):
         out = node({"ir": {"action": "click", "coords": {"x": 200, "y": 200}, "text": "wire transfer $50000"}, "scene": {"screen": {"width": 1920, "height": 1080}, "toctou": {"preHash": "12345678", "actuateHash": "12345678"}}})
         self.assertEqual(out["nextNode"], "__interrupt__")
 
+    def test_resolution_scaling_and_structured_ir_strips_policy(self):
+        from deskseam import normalize_structured_action_ir, scale_scene_to_resolution
+
+        base = {
+            "screen": {"width": 1920, "height": 1080},
+            "windows": [{"id": "w", "bbox": {"x1": 0, "y1": 0, "x2": 1920, "y2": 1080}}],
+            "sensitiveZones": [{"id": "z", "bbox": {"x1": 960, "y1": 540, "x2": 1152, "y2": 648}}],
+            "monitors": [{"id": "m0", "x": 0, "y": 0, "width": 1920, "height": 1080}],
+        }
+        s720 = scale_scene_to_resolution(base, {"width": 1280, "height": 720})
+        self.assertEqual(s720["screen"], {"width": 1280, "height": 720})
+        self.assertEqual(s720["windows"][0]["bbox"]["x2"], 1280)
+        self.assertEqual(s720["sensitiveZones"][0]["bbox"]["x1"], 640)
+        self.assertEqual(s720["monitors"][0]["height"], 720)
+
+        ir = normalize_structured_action_ir(
+            {
+                "version": "1.0",
+                "action": "click",
+                "target": {"application": "Chromium", "element": "submit", "coordinates": [824, 412]},
+                "preconditions": {"origin": "https://github.com", "observation_id": "obs-1"},
+                "policy": {"allow_network_egress": True},
+            }
+        )
+        self.assertEqual(ir["version"], "1.0")
+        self.assertNotIn("policy", ir)
+        self.assertEqual(ir["coords"], {"x": 824, "y": 412})
+        self.assertTrue(any("Stripped model-supplied policy block" in w for w in ir["warnings"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "deskseam"
-version = "0.3.0"
-description = "Deterministic control plane, IEEE-754 coordinate geometry, 2D IFC/VPI firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, MCP server, and GUI-G2 GRPO reward suite for open-weight Computer Use AI."
+version = "0.4.0"
+description = "Deterministic host control plane, P0 Playwright & Linux X11 runtime drivers, 18-tool MCP server, Action IR v1.0, 2D IFC firewall, 24-case Gate Conformance Suite, .cuatrace v2 + CBOR + Ed25519 checkpoints, and GUI-G2 GRPO reward suite."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = []
+
+[project.optional-dependencies]
+browser = ["playwright>=1.48"]
 keywords = [
   "computer-use",
   "gui-agent",

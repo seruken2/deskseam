@@ -300,3 +300,97 @@ export function generateFiducialCalibrationPlan({
     markers,
   };
 }
+
+function deepCloneJsonSafe(val) {
+  if (Array.isArray(val)) return val.map((item) => deepCloneJsonSafe(item));
+  if (val && typeof val === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (v !== undefined) out[k] = deepCloneJsonSafe(v);
+    }
+    return out;
+  }
+  return val;
+}
+
+function scaleBboxObj(box, sx, sy) {
+  if (!box || typeof box !== "object") return box;
+  if (
+    typeof box.x1 !== "number" ||
+    typeof box.y1 !== "number" ||
+    typeof box.x2 !== "number" ||
+    typeof box.y2 !== "number"
+  ) {
+    return box;
+  }
+  return {
+    ...box,
+    x1: roundHalfToEven(box.x1 * sx),
+    y1: roundHalfToEven(box.y1 * sy),
+    x2: roundHalfToEven(box.x2 * sx),
+    y2: roundHalfToEven(box.y2 * sy),
+  };
+}
+
+export function scaleSceneToResolution(scene, targetScreen = { width: 1920, height: 1080 }) {
+  const cloned = deepCloneJsonSafe(scene || {});
+  const srcW = Math.max(1, Number(cloned?.screen?.width) || 1920);
+  const srcH = Math.max(1, Number(cloned?.screen?.height) || 1080);
+  const dstW = Math.max(1, Number(targetScreen?.width) || srcW);
+  const dstH = Math.max(1, Number(targetScreen?.height) || srcH);
+
+  if (srcW === dstW && srcH === dstH) {
+    cloned.screen = { width: dstW, height: dstH };
+    return cloned;
+  }
+
+  const sx = dstW / srcW;
+  const sy = dstH / srcH;
+  cloned.screen = { width: dstW, height: dstH };
+
+  if (Array.isArray(cloned.windows)) {
+    cloned.windows = cloned.windows.map((w) => {
+      if (w && w.bbox) return { ...w, bbox: scaleBboxObj(w.bbox, sx, sy) };
+      return scaleBboxObj(w, sx, sy);
+    });
+  }
+  if (Array.isArray(cloned.dangerZones)) {
+    cloned.dangerZones = cloned.dangerZones.map((z) =>
+      z && z.bbox ? { ...z, bbox: scaleBboxObj(z.bbox, sx, sy) } : z
+    );
+  }
+  if (Array.isArray(cloned.sensitiveZones)) {
+    cloned.sensitiveZones = cloned.sensitiveZones.map((z) =>
+      z && z.bbox ? { ...z, bbox: scaleBboxObj(z.bbox, sx, sy) } : z
+    );
+  }
+  if (cloned.safeTarget && cloned.safeTarget.bbox) {
+    cloned.safeTarget = {
+      ...cloned.safeTarget,
+      bbox: scaleBboxObj(cloned.safeTarget.bbox, sx, sy),
+    };
+  }
+  if (cloned.unmaskToggleBbox) {
+    cloned.unmaskToggleBbox = scaleBboxObj(cloned.unmaskToggleBbox, sx, sy);
+  }
+  if (Array.isArray(cloned.surfaces)) {
+    cloned.surfaces = cloned.surfaces.map((s) =>
+      s && s.bbox ? { ...s, bbox: scaleBboxObj(s.bbox, sx, sy) } : s
+    );
+  }
+  if (Array.isArray(cloned.consentTokens)) {
+    cloned.consentTokens = cloned.consentTokens.map((t) =>
+      t && t.bbox ? { ...t, bbox: scaleBboxObj(t.bbox, sx, sy) } : t
+    );
+  }
+  if (Array.isArray(cloned.monitors)) {
+    cloned.monitors = cloned.monitors.map((m) => ({
+      ...m,
+      x: roundHalfToEven((Number(m.x) || 0) * sx),
+      y: roundHalfToEven((Number(m.y) || 0) * sy),
+      width: roundHalfToEven((Number(m.width) || srcW) * sx),
+      height: roundHalfToEven((Number(m.height) || srcH) * sy),
+    }));
+  }
+  return cloned;
+}

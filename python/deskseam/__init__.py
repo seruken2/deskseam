@@ -1,4 +1,4 @@
-"""DeskSeam v0.3.0 — Deterministic control plane for Open-Weight Computer Use AI."""
+"""DeskSeam v0.4.0 — Deterministic control plane & runtime for Open-Weight Computer Use AI."""
 
 from .geometry import (
     compute_roi_crop,
@@ -6,6 +6,7 @@ from .geometry import (
     map_fine_to_full,
     quantization_error_bound,
     round_half_to_even,
+    scale_scene_to_resolution,
     smart_resize,
     solve_affine_calibration,
     unpad_letterbox,
@@ -37,6 +38,7 @@ from .firewall import (
     detect_secrets_in_ir,
     evaluate_action,
     find_window_at_point,
+    normalize_structured_action_ir,
     parse_dialect,
     to_canonical_coords,
 )
@@ -53,12 +55,14 @@ from .cuatrace import (
 )
 from .policy_engine import SOVEREIGN_DEFAULT_POLICY_PACK, evaluate_policy_pack
 from .adapters import analyze_perception_fusion, create_langgraph_interrupt_gate, parse_provider_action
+from .runner import DeskSeamController, call_openai_vlm
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "CONF_LEVELS",
     "DEFAULT_POLICY",
+    "DeskSeamController",
     "INTEG_LEVELS",
     "MIN_VAULT_SCRUB_LENGTH",
     "ROLE_NETWORK_SINK",
@@ -68,6 +72,7 @@ __all__ = [
     "append_tombstone",
     "bind_consent",
     "build_checkpoint_envelope",
+    "call_openai_vlm",
     "canonical_cbor_hex",
     "canonical_json",
     "canonicalize_origin",
@@ -97,11 +102,13 @@ __all__ = [
     "is_point_in_topology",
     "join_ifc_labels",
     "map_fine_to_full",
+    "normalize_structured_action_ir",
     "normalize_topology",
     "parse_dialect",
     "parse_provider_action",
     "quantization_error_bound",
     "round_half_to_even",
+    "scale_scene_to_resolution",
     "sha256_hex",
     "smart_resize",
     "solve_affine_calibration",
